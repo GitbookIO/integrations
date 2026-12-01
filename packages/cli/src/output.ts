@@ -26,7 +26,9 @@ export function resolveFormat(options: OutputOptions): 'json' | 'yaml' | 'pretty
 // ponytail: assumes every TTY renders OSC 8 links; add detection (supports-hyperlinks) if a terminal shows bare text.
 // Outside a TTY (CI logs, pipes) the full URL is printed so it can be read or captured.
 export function terminalLink({ text, url }: { text: string; url: string }): string {
-    return IS_TTY ? `\u001b]8;;${url}\u0007${text}\u001b]8;;\u0007` : `${text}: ${url}`;
+    return IS_TTY
+        ? `\u001b[4m\u001b]8;;${url}\u0007${text}\u001b]8;;\u0007\u001b[24m`
+        : `${text}: ${url}`;
 }
 
 // ─── Request body flag coercion ────────────────────────────────────────────────

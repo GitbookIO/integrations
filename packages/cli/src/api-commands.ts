@@ -202,10 +202,10 @@ export function registerCustomCommands(program: Command): void {
                 });
                 console.log(`OpenAPI specification "${options.spec}" preview is ready.`);
                 console.log(
-                    `  ${terminalLink({ text: 'Open the preview', url: revision.urls.preview })}`,
+                    `  → ${terminalLink({ text: 'Open the preview', url: revision.urls.preview })}`,
                 );
                 console.log(
-                    `  ${terminalLink({ text: 'See what changed', url: revision.urls.app })}`,
+                    `  → ${terminalLink({ text: 'See what changed', url: revision.urls.app })}`,
                 );
                 return;
             }
