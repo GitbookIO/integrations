@@ -14,6 +14,7 @@ import {
     previewOpenAPISpecificationFromFilepath,
 } from './openapi/publish';
 import { checkIsHTTPURL } from './util';
+import { terminalLink } from './output';
 import { DEFAULT_ENV, getEnvironment, withEnvironment } from './environments';
 
 /**
@@ -199,8 +200,12 @@ export function registerCustomCommands(program: Command): void {
                     siteId: options.site,
                     filepath: path.resolve(process.cwd(), filepathOrURL),
                 });
+                console.log(`OpenAPI specification "${options.spec}" preview is ready.`);
                 console.log(
-                    `OpenAPI specification "${options.spec}" preview available at ${revision.urls.preview}`,
+                    `  ${terminalLink({ text: 'Open the preview', url: revision.urls.preview })}`,
+                );
+                console.log(
+                    `  ${terminalLink({ text: 'See what changed', url: revision.urls.app })}`,
                 );
                 return;
             }
