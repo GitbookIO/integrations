@@ -11,6 +11,7 @@ import { checkIntegrationBuild } from './check';
 import {
     publishOpenAPISpecificationFromFilepath,
     publishOpenAPISpecificationFromURL,
+    previewOpenAPISpecificationFromFilepath,
 } from './openapi/publish';
 import { checkIsHTTPURL } from './util';
 import { DEFAULT_ENV, getEnvironment, withEnvironment } from './environments';
@@ -173,11 +174,37 @@ export function registerCustomCommands(program: Command): void {
     const openAPIProgram = program.command('openapi').description('manage OpenAPI specifications');
     openAPIProgram
         .command('publish')
-        .description('publish an OpenAPI specification from a file or URL')
+        .description(
+            'publish an OpenAPI specification from a file or URL, or preview a file on a site',
+        )
         .argument('<file-or-url>', 'OpenAPI specification file path or URL')
         .requiredOption('-s, --spec <spec>', 'name of the OpenAPI specification')
         .requiredOption('-o, --organization <organization>', 'organization to publish to')
+        .option(
+            '--preview',
+            'upload the file as a preview version on a site, without making it live, and print the preview URL',
+        )
+        .option('--site <site>', 'site to preview the specification on (required with --preview)')
         .action(async (filepathOrURL, options) => {
+            if (options.preview || options.site) {
+                if (!options.preview || !options.site) {
+                    throw new Error('--preview and --site <site> must be used together');
+                }
+                if (checkIsHTTPURL(filepathOrURL)) {
+                    throw new Error('--preview needs a file path, not a URL');
+                }
+                const revision = await previewOpenAPISpecificationFromFilepath({
+                    specSlug: options.spec,
+                    organizationId: options.organization,
+                    siteId: options.site,
+                    filepath: path.resolve(process.cwd(), filepathOrURL),
+                });
+                console.log(
+                    `OpenAPI specification "${options.spec}" preview available at ${revision.urls.preview}`,
+                );
+                return;
+            }
+
             const spec = checkIsHTTPURL(filepathOrURL)
                 ? await publishOpenAPISpecificationFromURL({
                       specSlug: options.spec,
