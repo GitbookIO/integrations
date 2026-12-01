@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { setTimeout as sleep } from 'timers/promises';
 import * as api from '@gitbook/api';
 import { getAPIClient } from '../remote';
 
@@ -57,6 +58,54 @@ export async function publishOpenAPISpecificationFromFilepath(args: {
         },
     });
     return spec.data;
+}
+
+const PREVIEW_PROCESSING_TIMEOUT_MS = 10 * 60 * 1000;
+const PREVIEW_DEFAULT_RETRY_AFTER_SECONDS = 5;
+
+// Uploads the file as a preview version that never goes live, then creates a site revision using it.
+export async function previewOpenAPISpecificationFromFilepath(args: {
+    specSlug: string;
+    organizationId: string;
+    siteId: string;
+    filepath: string;
+}): Promise<api.SiteRevision> {
+    const slug = validateSlug(args.specSlug);
+    const api = await getAPIClient(true);
+    const fileContent = await readOpenAPIFile(args.filepath);
+    const uploadVersion = () =>
+        api.orgs.createOpenApiSpecVersion(args.organizationId, args.siteId, slug, {
+            source: {
+                text: fileContent,
+            },
+        });
+
+    const deadline = Date.now() + PREVIEW_PROCESSING_TIMEOUT_MS;
+    let version = await uploadVersion();
+    // 202 means the file is still processing: sending the same request again waits on it.
+    while (version.status === 202) {
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) {
+            throw new Error(
+                `OpenAPI specification "${slug}" is still processing after ${PREVIEW_PROCESSING_TIMEOUT_MS / 60000} minutes. Run the command again to keep waiting.`,
+            );
+        }
+        const retryAfterMs = Math.min(
+            (Number(version.headers.get('Retry-After')) || PREVIEW_DEFAULT_RETRY_AFTER_SECONDS) *
+                1000,
+            remainingMs,
+        );
+        console.error(
+            `OpenAPI specification "${slug}" is processing, checking again in ${Math.ceil(retryAfterMs / 1000)}s…`,
+        );
+        await sleep(retryAfterMs);
+        version = await uploadVersion();
+    }
+
+    const revision = await api.orgs.createSiteRevision(args.organizationId, args.siteId, {
+        openapi: { [slug]: version.data.id },
+    });
+    return revision.data;
 }
 
 /**
