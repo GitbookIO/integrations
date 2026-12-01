@@ -11,7 +11,7 @@
         "@gitbook/runtime": "*"
     },
     "devDependencies": {
-        "@gitbook/cli": "^0.33.6",
+        "@gitbook/cli": "^0.34.0",
         "@gitbook/tsconfig": "*",
         "@cloudflare/workers-types": "*"
     }
