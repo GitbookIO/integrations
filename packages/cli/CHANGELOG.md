@@ -1,5 +1,17 @@
 # @gitbook/cli
 
+## 0.34.0
+
+### Minor Changes
+
+- 950fb07: Add `--preview` and `--site` to `gitbook openapi publish`. The command uploads the file as a preview version on the site, without making it live, waits for it to process, and prints links to the site preview and to what changed.
+
+### Patch Changes
+
+- 90b06ee: Regenerate the API client and CLI from the latest OpenAPI spec.
+- Updated dependencies [90b06ee]
+  - @gitbook/api@0.217.0
+
 ## 0.33.10
 
 ### Patch Changes
