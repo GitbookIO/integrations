@@ -183,7 +183,7 @@ export function registerCustomCommands(program: Command): void {
         .requiredOption('-o, --organization <organization>', 'organization to publish to')
         .option(
             '--preview',
-            'upload the file as a preview version on a site, without making it live, and print the preview URL',
+            'upload the file as a preview version on a site, without making it live, and print links to the preview and to what changed',
         )
         .option('--site <site>', 'site to preview the specification on (required with --preview)')
         .action(async (filepathOrURL, options) => {
