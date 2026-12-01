@@ -201,11 +201,12 @@ export function registerCustomCommands(program: Command): void {
                     filepath: path.resolve(process.cwd(), filepathOrURL),
                 });
                 console.log(`OpenAPI specification "${options.spec}" preview is ready.`);
+                // Same wording and order as Git Sync's site preview commit statuses.
                 console.log(
-                    `  → ${terminalLink({ text: 'Open the preview', url: revision.urls.preview })}`,
+                    `  → ${terminalLink({ text: 'Review the changes in GitBook', url: revision.urls.app })}`,
                 );
                 console.log(
-                    `  → ${terminalLink({ text: 'See what changed', url: revision.urls.app })}`,
+                    `  → ${terminalLink({ text: 'Preview the site', url: revision.urls.preview })}`,
                 );
                 return;
             }
