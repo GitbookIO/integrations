@@ -4,12 +4,14 @@ on:
     push:
         branches:
             - main
+    workflow_dispatch:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
     release:
         name: Release
+        if: github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
         permissions:
             contents: write
@@ -53,6 +55,7 @@ jobs:
 
     publish-integrations-staging:
         name: Publish Integrations to Staging
+        if: github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
         steps:
             - name: Checkout
