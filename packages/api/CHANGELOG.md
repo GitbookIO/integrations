@@ -1,5 +1,11 @@
 # @gitbook/api
 
+## 0.218.0
+
+### Minor Changes
+
+- a485982: Add `site:url:query` integration scope and `canAccessUrlQuery` on `ContentKitRenderOutputElement`.
+
 ## 0.217.0
 
 ### Minor Changes

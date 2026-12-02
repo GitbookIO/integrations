@@ -1,5 +1,13 @@
 # @gitbook/cli
 
+## 0.34.1
+
+### Patch Changes
+
+- a485982: Add `site:url:query` integration scope and `canAccessUrlQuery` on `ContentKitRenderOutputElement`.
+- Updated dependencies [a485982]
+  - @gitbook/api@0.218.0
+
 ## 0.34.0
 
 ### Minor Changes
