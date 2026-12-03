@@ -1,5 +1,11 @@
 # @gitbook/api
 
+## 0.219.0
+
+### Minor Changes
+
+- 3b2f48b: Regenerate the API client and CLI from the latest OpenAPI spec.
+
 ## 0.218.0
 
 ### Minor Changes

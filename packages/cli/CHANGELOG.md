@@ -1,5 +1,13 @@
 # @gitbook/cli
 
+## 0.34.2
+
+### Patch Changes
+
+- 3b2f48b: Regenerate the API client and CLI from the latest OpenAPI spec.
+- Updated dependencies [3b2f48b]
+  - @gitbook/api@0.219.0
+
 ## 0.34.1
 
 ### Patch Changes
