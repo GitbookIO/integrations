@@ -11,7 +11,9 @@ const LIST_LIMIT = 1000;
 export interface PublishTarget {
     organization: string;
     spec: string;
-    /** Set when the file is previewed on this site instead of published live. */
+    /** Whether the file is previewed on `site` instead of published live. */
+    preview: boolean;
+    /** The site to preview on, or the site that owns the specification when publishing live. Always set for a preview. */
     site?: string;
 }
 
@@ -28,12 +30,6 @@ export async function resolvePublishTarget({
     };
     canPreview: boolean;
 }): Promise<PublishTarget> {
-    if (options.site && !options.preview) {
-        throw new Error(
-            '--site only works with --preview. Add --preview, or remove --site to publish live.',
-        );
-    }
-
     const missing = [
         !options.organization && '-o, --organization <organization>',
         !options.spec && '-s, --spec <spec>',
@@ -43,6 +39,7 @@ export async function resolvePublishTarget({
         return {
             organization: options.organization!,
             spec: options.spec!,
+            preview: Boolean(options.preview),
             site: options.site,
         };
     }
@@ -91,7 +88,7 @@ export async function resolvePublishTarget({
                   value: site.id,
               })),
           })))
-        : undefined;
+        : options.site;
 
     let spec =
         options.spec ??
@@ -109,7 +106,7 @@ export async function resolvePublishTarget({
         spec = await ask<string>({ type: 'text', message: 'Specification name' });
     }
 
-    return { organization, spec, site };
+    return { organization, spec, preview, site };
 }
 
 async function choose({

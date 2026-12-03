@@ -190,7 +190,10 @@ export function registerCustomCommands(program: Command): void {
             '--preview',
             'upload the file as a preview version on a site, without making it live, and print links to the preview and to what changed',
         )
-        .option('--site <site>', 'site to preview the specification on (required with --preview)')
+        .option(
+            '--site <site>',
+            'site to preview the specification on (required with --preview), or site that owns the specification when publishing live',
+        )
         .action(async (filepathOrURL, options) => {
             const isURL = checkIsHTTPURL(filepathOrURL);
             if (options.preview && isURL) {
@@ -198,11 +201,11 @@ export function registerCustomCommands(program: Command): void {
             }
             const target = await resolvePublishTarget({ options, canPreview: !isURL });
 
-            if (target.site) {
+            if (target.preview) {
                 const revision = await previewOpenAPISpecificationFromFilepath({
                     specSlug: target.spec,
                     organizationId: target.organization,
-                    siteId: target.site,
+                    siteId: target.site!,
                     filepath: path.resolve(process.cwd(), filepathOrURL),
                 });
                 console.log(`OpenAPI specification "${target.spec}" preview is ready.`);
@@ -221,11 +224,13 @@ export function registerCustomCommands(program: Command): void {
                       specSlug: target.spec,
                       organizationId: target.organization,
                       url: filepathOrURL,
+                      siteId: target.site,
                   })
                 : await publishOpenAPISpecificationFromFilepath({
                       specSlug: target.spec,
                       organizationId: target.organization,
                       filepath: path.resolve(process.cwd(), filepathOrURL),
+                      siteId: target.site,
                   });
             console.log(`OpenAPI specification "${target.spec}" published to ${spec.urls.app}`);
         });

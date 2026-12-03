@@ -39,9 +39,24 @@ describe('resolvePublishTarget', () => {
         expect(target).toEqual({
             organization: 'org_1',
             spec: 'my-api',
+            preview: true,
             site: 'site_1',
         });
         expect(listOrganizationsForAuthenticatedUser).not.toHaveBeenCalled();
+    });
+
+    it('publishes live for the site when --site comes without --preview', async () => {
+        const target = await resolvePublishTarget({
+            options: { organization: 'org_1', spec: 'my-api', site: 'site_1' },
+            canPreview: true,
+        });
+
+        expect(target).toEqual({
+            organization: 'org_1',
+            spec: 'my-api',
+            preview: false,
+            site: 'site_1',
+        });
     });
 
     it('asks for the organization, where to publish, the site and the specification', async () => {
@@ -55,6 +70,7 @@ describe('resolvePublishTarget', () => {
         expect(target).toEqual({
             organization: 'org_1',
             spec: 'my-api',
+            preview: true,
             site: 'site_1',
         });
         expect(listSites).toHaveBeenCalledWith('org_1', { limit: 1000 });
