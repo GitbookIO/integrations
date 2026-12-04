@@ -1,5 +1,41 @@
 # @gitbook/api
 
+## 0.219.0
+
+### Minor Changes
+
+- 3b2f48b: Regenerate the API client and CLI from the latest OpenAPI spec.
+
+## 0.218.0
+
+### Minor Changes
+
+- a485982: Add `site:url:query` integration scope and `canAccessUrlQuery` on `ContentKitRenderOutputElement`.
+
+## 0.217.0
+
+### Minor Changes
+
+- 90b06ee: Regenerate the API client and CLI from the latest OpenAPI spec.
+
+## 0.216.0
+
+### Minor Changes
+
+- dc26e4a: Add `canonicalUrl` to the external redirects of published content URL lookups: the public URL of the requested resource, which differs from the requested URL on sites served through a proxy.
+
+## 0.215.0
+
+### Minor Changes
+
+- 6af7038: Add heading-4 to type enum in DocumentBlockHeading
+
+## 0.214.0
+
+### Minor Changes
+
+- faf3909: Add authored page keywords to document pages, change request page metadata and page change attributes.
+
 ## 0.213.0
 
 ### Minor Changes

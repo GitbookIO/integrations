@@ -1,5 +1,57 @@
 # @gitbook/cli
 
+## 0.34.2
+
+### Patch Changes
+
+- 3b2f48b: Regenerate the API client and CLI from the latest OpenAPI spec.
+- Updated dependencies [3b2f48b]
+  - @gitbook/api@0.219.0
+
+## 0.34.1
+
+### Patch Changes
+
+- a485982: Add `site:url:query` integration scope and `canAccessUrlQuery` on `ContentKitRenderOutputElement`.
+- Updated dependencies [a485982]
+  - @gitbook/api@0.218.0
+
+## 0.34.0
+
+### Minor Changes
+
+- 950fb07: Add `--preview` and `--site` to `gitbook openapi publish`. The command uploads the file as a preview version on the site, without making it live, waits for it to process, and prints links to the site preview and to what changed.
+
+### Patch Changes
+
+- 90b06ee: Regenerate the API client and CLI from the latest OpenAPI spec.
+- Updated dependencies [90b06ee]
+  - @gitbook/api@0.217.0
+
+## 0.33.10
+
+### Patch Changes
+
+- dc26e4a: Add `canonicalUrl` to the external redirects of published content URL lookups: the public URL of the requested resource, which differs from the requested URL on sites served through a proxy.
+- Updated dependencies [dc26e4a]
+  - @gitbook/api@0.216.0
+
+## 0.33.9
+
+### Patch Changes
+
+- 6af7038: Add heading-4 to type enum in DocumentBlockHeading
+- Updated dependencies [6af7038]
+  - @gitbook/api@0.215.0
+
+## 0.33.8
+
+### Patch Changes
+
+- faf3909: Add authored page keywords to document pages, change request page metadata and page change attributes.
+- Updated dependencies [faf3909]
+  - @gitbook/api@0.214.0
+
 ## 0.33.7
 
 ### Patch Changes
