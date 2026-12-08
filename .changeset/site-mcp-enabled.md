@@ -3,4 +3,4 @@
 '@gitbook/cli': patch
 ---
 
-Add `mcp.enabled` to site customization settings, controlling the published-docs MCP endpoint independently of the `mcp` page action.
+Read `mcp.enabled` in site customization settings. Use `updateSiteCustomizationMcpById` to enable or disable the published-docs MCP endpoint while preserving page actions.
