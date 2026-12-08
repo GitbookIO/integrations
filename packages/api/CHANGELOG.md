@@ -1,5 +1,11 @@
 # @gitbook/api
 
+## 0.220.0
+
+### Minor Changes
+
+- 82934a1: Bump API and CLI to update type for Updates block
+
 ## 0.219.0
 
 ### Minor Changes

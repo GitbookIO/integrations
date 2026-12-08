@@ -12,6 +12,11 @@ import {
     IntegrationError,
 } from '@gitbook/runtime';
 
+import {
+    fetchOktaCustomAuthServer,
+    type OktaCustomAuthServerConfiguration,
+} from './custom-auth-server';
+
 const logger = Logger('okta.visitor-auth');
 
 type OktaRuntimeEnvironment = RuntimeEnvironment<{}, OktaSiteInstallationConfiguration>;
@@ -29,11 +34,6 @@ type OktaSiteInstallationBaseConfiguration = {
 type OktaSiteInstallationConfiguration = OktaSiteInstallationBaseConfiguration & {
     okta_custom_auth_server?: OktaCustomAuthServerConfiguration;
 };
-
-type OktaCustomAuthServerConfiguration = { id: string } & Pick<
-    OktaCustomAuthServerDiscoveryData,
-    'authorization_endpoint' | 'token_endpoint'
->;
 
 type OktaState = OktaSiteInstallationBaseConfiguration & {
     include_claims: boolean;
@@ -59,15 +59,6 @@ type OktaTokenResponseData = {
 type OktaTokenResponseError = {
     error: string;
     error_description: string;
-};
-
-type OktaCustomAuthServerDiscoveryData = {
-    issuer: string;
-    authorization_endpoint: string;
-    token_endpoint: string;
-    userinfo_endpoint: string;
-    registration_endpoint: string;
-    jwks_uri: string;
 };
 
 export type OktaAction =
@@ -107,45 +98,19 @@ const configBlock = createComponent<OktaProps, OktaState, OktaAction, OktaRuntim
                 const { api, environment } = context;
                 const siteInstallation = assertSiteInstallation(environment);
 
-                let oktaCustomServerInfo: OktaCustomAuthServerConfiguration | undefined;
-
-                // When using a custom auth server fetch the OAuth endpoints from the discovery URL.
-                if (element.state.include_claims && element.state.okta_custom_auth_server_id) {
-                    const customAuthServerDiscoveryURL = new URL(
-                        `oauth2/${element.state.okta_custom_auth_server_id}/.well-known/openid-configuration`,
-                        `https://${element.state.okta_domain}/`,
-                    );
-                    const discoveryResp = await fetch(customAuthServerDiscoveryURL, {
-                        method: 'GET',
-                    });
-
-                    if (!discoveryResp.ok) {
-                        if (discoveryResp.status === 400 || discoveryResp.status === 404) {
-                            throw new IntegrationError('invalid_input');
-                        }
-                        if (discoveryResp.status === 401 || discoveryResp.status === 403) {
-                            throw new IntegrationError('configuration_required');
-                        }
-                        throw new Error(`Okta discovery failed: HTTP ${discoveryResp.status}`);
-                    }
-                    const { authorization_endpoint, token_endpoint } =
-                        await discoveryResp.json<OktaCustomAuthServerDiscoveryData>();
-
-                    oktaCustomServerInfo = {
-                        id: element.state.okta_custom_auth_server_id,
-                        authorization_endpoint,
-                        token_endpoint,
-                    };
-                }
+                const oktaCustomServerInfo = element.state.include_claims
+                    ? await fetchOktaCustomAuthServer(
+                          element.state.okta_domain,
+                          element.state.okta_custom_auth_server_id,
+                      )
+                    : undefined;
 
                 const configurationBody: OktaSiteInstallationConfiguration = {
                     ...siteInstallation.configuration,
                     client_id: element.state.client_id,
                     client_secret: element.state.client_secret,
                     okta_domain: element.state.okta_domain,
-                    okta_custom_auth_server: element.state.include_claims
-                        ? oktaCustomServerInfo
-                        : undefined,
+                    okta_custom_auth_server: oktaCustomServerInfo,
                     logout_url: element.state.logout_url || undefined,
                     redirect_to_site_on_logout: element.state.redirect_to_site_on_logout,
                 };
@@ -259,7 +224,7 @@ const configBlock = createComponent<OktaProps, OktaState, OktaAction, OktaRuntim
                     {element.state.include_claims ? (
                         <input
                             label="Okta Authorization server ID"
-                            hint="The ID of the custom authorization server in your Okta organization used to include additional claims in the users tokens."
+                            hint="The ID of the custom authorization server in your Okta organization used to include additional claims in the users tokens. Leave empty to use the default one. Custom authorization servers require Okta API Access Management."
                             element={
                                 <textinput
                                     state="okta_custom_auth_server_id"

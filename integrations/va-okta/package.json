@@ -16,6 +16,7 @@
         "typecheck": "tsc --noEmit",
         "publish-integrations-staging": "gitbook publish .",
         "check": "gitbook check",
-        "publish-integrations": "gitbook publish ."
+        "publish-integrations": "gitbook publish .",
+        "test": "bun test"
     }
 }
