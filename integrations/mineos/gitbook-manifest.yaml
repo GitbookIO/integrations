@@ -1,0 +1,58 @@
+name: mineos
+title: MineOS Cookie Consent
+description: Add the MineOS cookie consent banner to your published GitBook site.
+visibility: public
+organization: gitbook
+icon: ./assets/icon.png
+script: ./src/index.ts
+externalLinks:
+    - label: MineOS CMP documentation
+      url: https://developers.mineos.ai/docs/cmp-overview-getting-started
+# The following scope(s) are available only to GitBook Staff
+# See https://developer.gitbook.com/integrations/configurations#scopes
+scopes:
+    - site:script:inject
+    - site:script:cookies
+contentSecurityPolicy:
+    script-src: |
+        https://cmp.mineos.ai;
+    connect-src: |
+        https://cmp.mineos.ai;
+    style-src: |
+        'unsafe-inline';
+summary: |
+    # Overview
+    This integration allows you to add the MineOS Consent Management Platform (CMP) banner on your published GitBook site.
+
+    # How it works
+    The integration loads your published MineOS configuration `configuration.js`, then the MineOS CMP `cmp.js`,
+    so that the consent banner is displayed and consent is managed according to your MineOS configuration.
+
+    When a visitor saves their choice in the MineOS banner, the decision is forwarded to GitBook so that
+    GitBook's own cookie handling follows it. Accepting any category other than Necessary enables GitBook's
+    tracking cookies; anything else disables them.
+
+    MineOS automatic blocking is turned off: GitBook loads integrations after the page, too late for MineOS
+    to block scripts as they load. Scripts added by other GitBook integrations already wait for the visitor's decision.
+
+    # Configure
+    Install the integration on the GitBook site of your choice.
+    In MineOS, open **Consent Management > Websites > Implementation** and copy the ID from the
+    `configuration.js` URL of the install snippet: `https://cmp.mineos.ai/<ID>/configuration.js`.
+    Paste it, or the whole URL, in the integration configuration.
+
+    # Add a "Manage cookies" link
+    To let visitors change their choice, add a footer link that ends with `#mineos-cookie-settings`,
+    for example `https://docs.example.com/#mineos-cookie-settings`. Clicking it opens the MineOS preferences.
+categories:
+    - analytics
+configurations:
+    site:
+        properties:
+            config_id:
+                type: string
+                title: Configuration ID
+                description: The dg-… ID from your MineOS configuration.js URL, or the whole URL
+        required:
+            - config_id
+target: site
