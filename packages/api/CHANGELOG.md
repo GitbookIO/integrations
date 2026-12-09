@@ -1,5 +1,11 @@
 # @gitbook/api
 
+## 0.222.0
+
+### Minor Changes
+
+- 3b5e706: Bump API to latest version.
+
 ## 0.221.0
 
 ### Minor Changes
