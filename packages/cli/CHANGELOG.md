@@ -1,5 +1,13 @@
 # @gitbook/cli
 
+## 0.34.3
+
+### Patch Changes
+
+- 82934a1: Bump API and CLI to update type for Updates block
+- Updated dependencies [82934a1]
+  - @gitbook/api@0.220.0
+
 ## 0.34.2
 
 ### Patch Changes
