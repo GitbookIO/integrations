@@ -232,6 +232,11 @@ const OVERRIDES: Record<string, { group: string[]; verb: string }> = {
         group: ['spaces', 'change-requests'],
         verb: 'get-revert',
     },
+    // The PATCH only sets MCP access; as a plain `update` it collides with the PUT.
+    'PATCH /orgs/{organizationId}/sites/{siteId}/customization': {
+        group: ['organizations', 'sites', 'customization'],
+        verb: 'update-mcp',
+    },
 };
 
 // ─── Spec loading ─────────────────────────────────────────────────────────────
