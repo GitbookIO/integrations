@@ -1,5 +1,13 @@
 # @gitbook/cli
 
+## 0.34.5
+
+### Patch Changes
+
+- 3b5e706: Bump API to latest version.
+- Updated dependencies [3b5e706]
+  - @gitbook/api@0.222.0
+
 ## 0.34.4
 
 ### Patch Changes
