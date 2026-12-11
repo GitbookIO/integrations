@@ -1,5 +1,13 @@
 # @gitbook/integration-va-okta
 
+## 0.5.3
+
+### Patch Changes
+
+- 2df3662: Keep "Include claims in JWT token" turned on when the authorization server ID is left empty by using Okta's `default` server, and explain why saving fails when the Okta organization has no custom authorization servers.
+- Updated dependencies [4dae301]
+  - @gitbook/api@0.221.0
+
 ## 0.5.2
 
 ### Patch Changes

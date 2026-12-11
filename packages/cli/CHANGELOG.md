@@ -1,5 +1,21 @@
 # @gitbook/cli
 
+## 0.34.5
+
+### Patch Changes
+
+- 3b5e706: Bump API to latest version.
+- Updated dependencies [3b5e706]
+  - @gitbook/api@0.222.0
+
+## 0.34.4
+
+### Patch Changes
+
+- 4dae301: Regenerate `@gitbook/api` and `@gitbook/cli` from the latest OpenAPI spec with `resultsCount` on `SiteInsightsEventSearchTypeQuery`.
+- Updated dependencies [4dae301]
+  - @gitbook/api@0.221.0
+
 ## 0.34.3
 
 ### Patch Changes

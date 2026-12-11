@@ -1,5 +1,17 @@
 # @gitbook/api
 
+## 0.222.0
+
+### Minor Changes
+
+- 3b5e706: Bump API to latest version.
+
+## 0.221.0
+
+### Minor Changes
+
+- 4dae301: Regenerate `@gitbook/api` and `@gitbook/cli` from the latest OpenAPI spec with `resultsCount` on `SiteInsightsEventSearchTypeQuery`.
+
 ## 0.220.0
 
 ### Minor Changes
