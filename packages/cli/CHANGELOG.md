@@ -1,5 +1,13 @@
 # @gitbook/cli
 
+## 0.34.7
+
+### Patch Changes
+
+- ceb21dd: Bump API to latest version.
+- Updated dependencies [ceb21dd]
+  - @gitbook/api@0.224.0
+
 ## 0.34.6
 
 ### Patch Changes
