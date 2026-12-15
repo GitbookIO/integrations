@@ -1,5 +1,11 @@
 # @gitbook/api
 
+## 0.224.0
+
+### Minor Changes
+
+- ceb21dd: Bump API to latest version.
+
 ## 0.223.0
 
 ### Minor Changes
