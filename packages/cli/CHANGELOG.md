@@ -1,5 +1,13 @@
 # @gitbook/cli
 
+## 0.34.8
+
+### Patch Changes
+
+- dd88c40: Add types for site change request previews, including the selector in URL resolution and the saved site revision on the change request.
+- Updated dependencies [dd88c40]
+  - @gitbook/api@0.225.0
+
 ## 0.34.7
 
 ### Patch Changes
