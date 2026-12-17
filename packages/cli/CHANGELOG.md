@@ -1,5 +1,13 @@
 # @gitbook/cli
 
+## 0.34.9
+
+### Patch Changes
+
+- bea16b7: Bump API to latest version, with the MCP connect button setting.
+- Updated dependencies [bea16b7]
+  - @gitbook/api@0.226.0
+
 ## 0.34.8
 
 ### Patch Changes

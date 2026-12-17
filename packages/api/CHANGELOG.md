@@ -1,5 +1,11 @@
 # @gitbook/api
 
+## 0.226.0
+
+### Minor Changes
+
+- bea16b7: Bump API to latest version, with the MCP connect button setting.
+
 ## 0.225.0
 
 ### Minor Changes
