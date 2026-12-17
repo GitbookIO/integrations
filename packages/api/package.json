@@ -39,6 +39,7 @@
     },
     "scripts": {
         "build": "./build.sh",
+        "test": "tsc --noEmit --strict --module nodenext --skipLibCheck test/node-resolution.mts",
         "typecheck": "tsc --noEmit"
     },
     "exports": {

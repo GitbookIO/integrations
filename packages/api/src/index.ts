@@ -1,11 +1,11 @@
 // @ts-ignore - Ignore the error "'rootDir' is expected to contain all source files" because
 // we need to control root to avoid ./dist/src and only have ./dist
 import { name, version } from '../package.json';
-import { Api } from './client';
-import { GitBookAPIError } from './GitBookAPIError';
+import { Api } from './client.js';
+import { GitBookAPIError } from './GitBookAPIError.js';
 
-export * from './client';
-export * from './constants';
+export * from './client.js';
+export * from './constants.js';
 export { GitBookAPIError };
 
 export const GITBOOK_DEFAULT_ENDPOINT = 'https://api.gitbook.com';
