@@ -20,6 +20,10 @@ export async function publishOpenAPISpecificationFromURL(args: {
      * The URL pointing to the OpenAPI specification.
      */
     url: string;
+    /**
+     * The site that owns the specification. Without it, the organization owns it.
+     */
+    siteId?: string;
 }): Promise<api.OpenAPISpec> {
     const slug = validateSlug(args.specSlug);
     const api = await getAPIClient(true);
@@ -27,6 +31,7 @@ export async function publishOpenAPISpecificationFromURL(args: {
         source: {
             url: args.url,
         },
+        site: args.siteId,
     });
     return spec.data;
 }
@@ -48,6 +53,10 @@ export async function publishOpenAPISpecificationFromFilepath(args: {
      * The path to the OpenAPI specification file.
      */
     filepath: string;
+    /**
+     * The site that owns the specification. Without it, the organization owns it.
+     */
+    siteId?: string;
 }): Promise<api.OpenAPISpec> {
     const slug = validateSlug(args.specSlug);
     const api = await getAPIClient(true);
@@ -56,6 +65,7 @@ export async function publishOpenAPISpecificationFromFilepath(args: {
         source: {
             text: fileContent,
         },
+        site: args.siteId,
     });
     return spec.data;
 }
