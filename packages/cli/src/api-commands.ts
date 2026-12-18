@@ -1,4 +1,4 @@
-import { Command } from 'commander';
+import { Command, InvalidArgumentError } from 'commander';
 import * as path from 'path';
 import prompts from 'prompts';
 
@@ -66,12 +66,29 @@ const LIFECYCLE_COMMANDS: LifecycleCommand[] = [
         configure: (cmd) =>
             cmd
                 .argument('[file]', 'integration definition file', DEFAULT_MANIFEST_FILE)
-                .option('-a, --all', 'Proxy all events from all installations'),
-        action: async (filePath: string, options: { all?: boolean }) => {
+                .option('-a, --all', 'Proxy all events from all installations')
+                .option('-y, --yes', 'Start without asking for confirmation')
+                .option(
+                    '--tunnel-url <url>',
+                    'Use your own HTTPS tunnel instead of a Cloudflare quick tunnel',
+                    parseTunnelUrl,
+                )
+                .option(
+                    '--port <port>',
+                    'Local port for your tunnel to reach the dev server on',
+                    parsePort,
+                ),
+        action: async (
+            filePath: string,
+            options: { all?: boolean; yes?: boolean; tunnelUrl?: string; port?: number },
+        ) => {
             await startIntegrationsDevServer(
                 await resolveIntegrationManifestPath(path.resolve(process.cwd(), filePath)),
                 {
                     all: options.all ?? false,
+                    yes: options.yes ?? false,
+                    tunnelUrl: options.tunnelUrl,
+                    port: options.port,
                 },
             );
         },
@@ -224,4 +241,25 @@ export function registerCustomCommands(program: Command): void {
                   });
             console.log(`OpenAPI specification "${options.spec}" published to ${spec.urls.app}`);
         });
+}
+
+function parseTunnelUrl(value: string): string {
+    let url: URL;
+    try {
+        url = new URL(value);
+    } catch {
+        throw new InvalidArgumentError('Must be a URL.');
+    }
+    if (url.protocol !== 'https:') {
+        throw new InvalidArgumentError('Must be an https:// URL.');
+    }
+    return url.toString();
+}
+
+function parsePort(value: string): number {
+    const port = Number(value);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new InvalidArgumentError('Must be a port number.');
+    }
+    return port;
 }
