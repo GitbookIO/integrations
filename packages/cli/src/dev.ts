@@ -6,17 +6,11 @@ import * as path from 'path';
 
 import { buildScriptFromManifest } from './build';
 import { ensureCloudflared } from './cloudflared';
-import { confirmDevSession } from './devConsent';
+import { confirmDevSession, DevSessionExpiry, formatDevSessionExpiry } from './devConsent';
 import { generateDevSessionToken, startDevSessionProxy } from './devSessionProxy';
 import { resolveFile } from './manifest';
 import { getAPIClient } from './remote';
 import { createDevTunnel } from './tunnel';
-
-/**
- * How often the CLI renews its development session. GitBook ends a session 15 minutes after it
- * was last renewed, so a CLI that is killed stops receiving events on its own.
- */
-const SESSION_RENEWAL_INTERVAL_MS = 5 * 60 * 1000;
 
 /**
  * Get the global miniflare options for an integration.
@@ -45,6 +39,8 @@ export async function startIntegrationsDevServer(
         yes?: boolean;
         tunnelUrl?: string;
         port?: number;
+        /** Expiry passed with `--expiry`; the developer is asked for one if not set. */
+        expiry?: DevSessionExpiry;
     } = {},
 ) {
     const { all = false, yes = false, tunnelUrl: customTunnelUrl, port } = options;
@@ -56,16 +52,18 @@ export async function startIntegrationsDevServer(
     });
     spinner.succeed(`Integration built`);
 
-    const confirmed = await confirmDevSession({
+    const session = await confirmDevSession({
         integrationName: manifest.name,
         all,
         tunnelUrl: customTunnelUrl,
         yes,
+        expiry: options.expiry,
     });
-    if (!confirmed) {
+    if (!session) {
         spinner.info('Development session cancelled.');
         return;
     }
+    const { expiry } = session;
 
     // Fail on missing credentials before downloading anything or opening a tunnel.
     const api = await getAPIClient(true);
@@ -78,8 +76,9 @@ export async function startIntegrationsDevServer(
 
     /**
      * Everything this session starts registers how to stop it. On exit, however the process
-     * is asked to stop or if starting fails halfway, they run in reverse order. GitBook also
-     * expires the session if they never run (e.g. SIGKILL).
+     * is asked to stop, the session expires, or starting fails halfway, they run in reverse
+     * order. If they never run (e.g. SIGKILL), GitBook still stops routing events to this
+     * machine once the session expires.
      */
     const cleanups: Array<() => unknown> = [];
     let exiting = false;
@@ -139,26 +138,32 @@ export async function startIntegrationsDevServer(
             spinner.info(`Using ${tunnelUrl}: route it to 127.0.0.1:${proxy.port}`);
         }
 
-        const setDevelopmentMode = () =>
-            api.integrations.setIntegrationDevelopmentMode(manifest.name, {
-                tunnelUrl: tunnelUrl!,
-                all,
-                // Accepted by the API since GitbookIO/gitbook-x#29442; drop the cast once
-                // @gitbook/api includes it.
-                sessionToken,
-            } as Parameters<typeof api.integrations.setIntegrationDevelopmentMode>[1]);
-
         spinner.start(`Enabling development mode for ${manifest.name}...`);
         cleanups.push(() => api.integrations.disableIntegrationDevelopmentMode(manifest.name));
-        await setDevelopmentMode();
-        spinner.succeed(`Development mode enabled`);
+        await api.integrations.setIntegrationDevelopmentMode(manifest.name, {
+            tunnelUrl: tunnelUrl!,
+            all,
+            // Accepted by the API since GitbookIO/gitbook-x#29442; drop the cast once
+            // @gitbook/api includes them.
+            sessionToken,
+            ...(expiry === null ? {} : { expiresIn: expiry }),
+        } as Parameters<typeof api.integrations.setIntegrationDevelopmentMode>[1]);
 
-        const renewal = setInterval(() => {
-            setDevelopmentMode().catch((error: Error) => {
-                spinner.warn(`Failed to renew the development session: ${error.message}`);
-            });
-        }, SESSION_RENEWAL_INTERVAL_MS);
-        cleanups.push(() => clearInterval(renewal));
+        if (expiry === null) {
+            spinner.succeed('Development mode enabled with no expiry');
+        } else {
+            const endsAt = new Date(Date.now() + expiry * 1000);
+            spinner.succeed(
+                `Development mode enabled until ${endsAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+            );
+            const timeout = setTimeout(() => {
+                spinner.info(
+                    `The development session ended after ${formatDevSessionExpiry(expiry).toLowerCase()}. Run gitbook integration dev again to start a new one.`,
+                );
+                void exit(0);
+            }, expiry * 1000);
+            cleanups.push(() => clearTimeout(timeout));
+        }
 
         /**
          * Watch the directory of the script file for changes. When a change is detected,

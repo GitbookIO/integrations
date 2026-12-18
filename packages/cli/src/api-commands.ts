@@ -3,6 +3,7 @@ import * as path from 'path';
 import prompts from 'prompts';
 
 import { startIntegrationsDevServer } from './dev';
+import { DevSessionExpiry, parseDevSessionExpiry } from './devConsent';
 import { promptNewIntegration } from './init';
 import { DEFAULT_MANIFEST_FILE, resolveIntegrationManifestPath } from './manifest';
 import { publishIntegration, unpublishIntegration } from './publish';
@@ -77,10 +78,21 @@ const LIFECYCLE_COMMANDS: LifecycleCommand[] = [
                     '--port <port>',
                     'Local port for your tunnel to reach the dev server on',
                     parsePort,
+                )
+                .option(
+                    '--expiry <duration>',
+                    'End the session after this long: 15m, 1h (default), up to 24h, or never',
+                    parseExpiry,
                 ),
         action: async (
             filePath: string,
-            options: { all?: boolean; yes?: boolean; tunnelUrl?: string; port?: number },
+            options: {
+                all?: boolean;
+                yes?: boolean;
+                tunnelUrl?: string;
+                port?: number;
+                expiry?: DevSessionExpiry;
+            },
         ) => {
             await startIntegrationsDevServer(
                 await resolveIntegrationManifestPath(path.resolve(process.cwd(), filePath)),
@@ -89,6 +101,7 @@ const LIFECYCLE_COMMANDS: LifecycleCommand[] = [
                     yes: options.yes ?? false,
                     tunnelUrl: options.tunnelUrl,
                     port: options.port,
+                    expiry: options.expiry,
                 },
             );
         },
@@ -254,6 +267,14 @@ function parseTunnelUrl(value: string): string {
         throw new InvalidArgumentError('Must be an https:// URL.');
     }
     return url.toString();
+}
+
+function parseExpiry(value: string): DevSessionExpiry {
+    try {
+        return parseDevSessionExpiry(value);
+    } catch (error) {
+        throw new InvalidArgumentError((error as Error).message);
+    }
 }
 
 function parsePort(value: string): number {
