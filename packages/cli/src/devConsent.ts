@@ -23,7 +23,7 @@ export function getDevConsentMessage(input: DevConsentInput): string {
             : '  • Route integration events from your organization to it',
         '',
         'GitBook sends every event with a token that is only valid for this session.',
-        'The dev server rejects any request without it.',
+        'The local dev server behind this tunnel rejects any request without it.',
     ].join('\n');
 }
 
