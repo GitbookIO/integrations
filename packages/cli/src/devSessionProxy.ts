@@ -4,7 +4,10 @@ import type { AddressInfo } from 'net';
 
 /**
  * Header GitBook sends with every request to the tunnel of a development session.
- * Must match `INTEGRATION_DEV_SESSION_TOKEN_HEADER` in the GitBook backend.
+ * The API spec defines it as `IntegrationDevSessionTokenHeader` (GitbookIO/gitbook-x#29442):
+ * import `INTEGRATION_DEV_SESSION_TOKEN_HEADER` from `@gitbook/api` once it is bumped, along
+ * with removing the `sessionToken` cast in `dev.ts`. Keep it lowercased: Node lowercases the
+ * names of incoming headers.
  */
 export const DEV_SESSION_TOKEN_HEADER = 'x-gitbook-dev-session-token';
 
