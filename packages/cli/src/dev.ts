@@ -7,7 +7,8 @@ import * as path from 'path';
 import { buildScriptFromManifest } from './build';
 import { ensureCloudflared } from './cloudflared';
 import { confirmDevSession, DevSessionExpiry, formatDevSessionExpiry } from './devConsent';
-import { generateDevSessionToken, startDevSessionProxy } from './devSessionProxy';
+import { generateDevSessionKey } from './devSessionEncryption';
+import { startDevSessionProxy } from './devSessionProxy';
 import { resolveFile } from './manifest';
 import { getAPIClient } from './remote';
 import { createDevTunnel } from './tunnel';
@@ -29,8 +30,8 @@ export function getMiniflareOptions(scriptPath: string): MiniflareOptions {
  * Start the integrations dev server.
  *
  * GitBook reaches it through a tunnel: a Cloudflare quick tunnel, or one the developer brings
- * with `tunnelUrl`. Requests go through a local proxy that only lets through the ones carrying
- * this session's token. The dev server reloads the integration script when it changes.
+ * with `tunnelUrl`. Requests and responses are encrypted with this session's key: a local proxy
+ * decrypts the requests GitBook encrypted with it, rejects any other, and encrypts the responses. The dev server reloads the integration script when it changes.
  */
 export async function startIntegrationsDevServer(
     manifestSpecPath: string,
@@ -115,9 +116,9 @@ export async function startIntegrationsDevServer(
         cleanups.push(() => mf.dispose());
         await mf.ready;
 
-        const sessionToken = generateDevSessionToken();
+        const sessionKey = generateDevSessionKey();
         const proxy = await startDevSessionProxy({
-            sessionToken,
+            sessionKey,
             targetPort: miniflareOptions.port!,
             port,
         });
@@ -145,7 +146,7 @@ export async function startIntegrationsDevServer(
             all,
             // Accepted by the API since GitbookIO/gitbook-x#29442; drop the cast once
             // @gitbook/api includes them.
-            sessionToken,
+            sessionKey,
             ...(expiry === null ? {} : { expiresIn: expiry }),
         } as Parameters<typeof api.integrations.setIntegrationDevelopmentMode>[1]);
 

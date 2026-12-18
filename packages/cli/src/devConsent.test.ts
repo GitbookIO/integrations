@@ -17,8 +17,8 @@ describe('getDevConsentMessage', () => {
                 '  • Open a public Cloudflare tunnel to this machine',
                 '  • Route integration events from your organization to it',
                 '',
-                'GitBook sends every event with a token that is only valid for this session.',
-                'The local dev server behind this tunnel rejects any request without it.',
+                "GitBook encrypts every event with a key only this session holds, so Cloudflare can't read it.",
+                "The local dev server behind this tunnel rejects any request it can't decrypt.",
             ].join('\n'),
         );
     });
@@ -32,6 +32,7 @@ describe('getDevConsentMessage', () => {
         expect(message).toContain('Route traffic from https://dev.example.com/ to this machine');
         expect(message).toContain('from all installations of my-integration');
         expect(message).not.toContain('Cloudflare');
+        expect(message).toContain("so your tunnel provider can't read it");
     });
 });
 
