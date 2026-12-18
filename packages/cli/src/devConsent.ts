@@ -17,10 +17,13 @@ export function getDevConsentMessage(input: DevConsentInput): string {
         'gitbook integration dev will:',
         tunnelUrl
             ? `  • Route traffic from ${tunnelUrl} to this machine`
-            : '  • Open a Cloudflare tunnel to this machine',
+            : '  • Open a public Cloudflare tunnel to this machine',
         all
             ? `  • Route integration events from all installations of ${integrationName} to it`
             : '  • Route integration events from your organization to it',
+        '',
+        'GitBook sends every event with a token that is only valid for this session.',
+        'The dev server rejects any request without it.',
     ].join('\n');
 }
 

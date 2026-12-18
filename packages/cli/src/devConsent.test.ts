@@ -5,12 +5,15 @@ import { confirmDevSession, getDevConsentMessage } from './devConsent';
 const BASE = { integrationName: 'my-integration', all: false, print: () => {} };
 
 describe('getDevConsentMessage', () => {
-    it('says a Cloudflare tunnel is opened and events from the organization are routed', () => {
+    it('says a public tunnel is opened, events are routed, and other requests are rejected', () => {
         expect(getDevConsentMessage(BASE)).toBe(
             [
                 'gitbook integration dev will:',
-                '  • Open a Cloudflare tunnel to this machine',
+                '  • Open a public Cloudflare tunnel to this machine',
                 '  • Route integration events from your organization to it',
+                '',
+                'GitBook sends every event with a token that is only valid for this session.',
+                'The dev server rejects any request without it.',
             ].join('\n'),
         );
     });
