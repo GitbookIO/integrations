@@ -304,20 +304,38 @@ async function stateKey(context: Auth0RuntimeContext) {
 }
 
 async function resolveSharedURL(context: Auth0RuntimeContext, location: string) {
-    if (!URL.canParse(location)) {
+    const site = assertSiteInstallation(context.environment).site;
+    // Never log the location: it contains the share key.
+    const reject = (reason: string) => {
+        logger.info('rejected the shared return URL', { site, reason });
         return null;
+    };
+
+    if (!URL.canParse(location)) {
+        return reject('invalid_url');
     }
     const url = new URL(location);
     if (url.protocol !== 'https:' || url.username || url.password) {
-        return null;
+        return reject('invalid_url');
     }
-    const site = assertSiteInstallation(context.environment).site;
     try {
-        const { data } = await context.api.urls.resolvePublishedContentByUrl({
+        let { data } = await context.api.urls.resolvePublishedContentByUrl({
             url: url.origin + url.pathname,
         });
+        // A non-canonical path redirects before its share link is verified, so check the target.
+        if ('redirect' in data && data.target === 'content') {
+            const target = new URL(data.redirect);
+            if (target.origin !== url.origin) {
+                return reject('redirect_to_other_origin');
+            }
+            ({ data } = await context.api.urls.resolvePublishedContentByUrl({
+                url: target.origin + target.pathname,
+            }));
+        }
+        if ('redirect' in data) {
+            return reject('unexpected_redirect');
+        }
         if (
-            !('shareKey' in data) ||
             data.site !== site ||
             data.organization !== assertOrgId(context.environment) ||
             !data.shareKey ||
@@ -325,12 +343,12 @@ async function resolveSharedURL(context: Auth0RuntimeContext, location: string) 
             new URL(data.canonicalUrl).origin !== url.origin ||
             !(url.pathname + '/').startsWith(data.siteBasePath)
         ) {
-            return null;
+            return reject('site_mismatch');
         }
         return url;
     } catch (error) {
         if (error instanceof GitBookAPIError && [400, 401, 403, 404].includes(error.code)) {
-            return null;
+            return reject(`api_${error.code}`);
         }
         throw error;
     }
@@ -349,6 +367,10 @@ async function callbackURL(context: Auth0RuntimeContext, state: string) {
                 : null;
         } catch (error) {
             if (error instanceof errors.JOSEError) {
+                logger.info('rejected the Auth0 state', {
+                    site: assertSiteInstallation(context.environment).site,
+                    reason: error.code,
+                });
                 return null;
             }
             throw error;
