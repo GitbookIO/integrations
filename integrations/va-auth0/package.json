@@ -5,8 +5,9 @@
     "dependencies": {
         "@gitbook/api": "*",
         "@gitbook/runtime": "*",
+        "@tsndr/cloudflare-worker-jwt": "3.1.3",
         "itty-router": "^4.0.14",
-        "@tsndr/cloudflare-worker-jwt": "3.1.3"
+        "jose": "^6"
     },
     "devDependencies": {
         "@gitbook/cli": "workspace:*",
@@ -14,6 +15,7 @@
     },
     "scripts": {
         "typecheck": "tsc --noEmit",
+        "test": "bun test",
         "publish-integrations-staging": "gitbook publish .",
         "check": "gitbook check",
         "publish-integrations": "gitbook publish ."
