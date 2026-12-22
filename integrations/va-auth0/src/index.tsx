@@ -1,7 +1,8 @@
 import * as jwt from '@tsndr/cloudflare-worker-jwt';
 import { Router } from 'itty-router';
+import { EncryptJWT, jwtDecrypt, errors } from 'jose';
 
-import { IntegrationInstallationConfiguration } from '@gitbook/api';
+import { GitBookAPIError, IntegrationInstallationConfiguration } from '@gitbook/api';
 import {
     createIntegration,
     FetchEventCallback,
@@ -291,6 +292,98 @@ function assertSiteInstallation(environment: Auth0RuntimeEnvironment) {
     return siteInstallation;
 }
 
+// Keep the share key out of the OAuth provider's readable state.
+async function stateKey(context: Auth0RuntimeContext) {
+    const secret = context.environment.signingSecrets.siteInstallation;
+    if (!secret) {
+        throw new IntegrationError('configuration_required');
+    }
+    return new Uint8Array(
+        await crypto.subtle.digest('SHA-256', new TextEncoder().encode('auth0-state:' + secret)),
+    );
+}
+
+async function resolveSharedURL(context: Auth0RuntimeContext, location: string) {
+    const site = assertSiteInstallation(context.environment).site;
+    // Never log the location: it contains the share key.
+    const reject = (reason: string) => {
+        logger.info('rejected the shared return URL', { site, reason });
+        return null;
+    };
+
+    if (!URL.canParse(location)) {
+        return reject('invalid_url');
+    }
+    const url = new URL(location);
+    if (url.protocol !== 'https:' || url.username || url.password) {
+        return reject('invalid_url');
+    }
+    try {
+        let { data } = await context.api.urls.resolvePublishedContentByUrl({
+            url: url.origin + url.pathname,
+        });
+        // A non-canonical path redirects before its share link is verified, so check the target.
+        if ('redirect' in data && data.target === 'content') {
+            const target = new URL(data.redirect);
+            if (target.origin !== url.origin) {
+                return reject('redirect_to_other_origin');
+            }
+            ({ data } = await context.api.urls.resolvePublishedContentByUrl({
+                url: target.origin + target.pathname,
+            }));
+        }
+        if ('redirect' in data) {
+            return reject('unexpected_redirect');
+        }
+        if (
+            data.site !== site ||
+            data.organization !== assertOrgId(context.environment) ||
+            !data.shareKey ||
+            data.preview ||
+            new URL(data.canonicalUrl).origin !== url.origin ||
+            !(url.pathname + '/').startsWith(data.siteBasePath)
+        ) {
+            return reject('site_mismatch');
+        }
+        return url;
+    } catch (error) {
+        if (error instanceof GitBookAPIError && [400, 401, 403, 404].includes(error.code)) {
+            return reject(`api_${error.code}`);
+        }
+        throw error;
+    }
+}
+
+async function callbackURL(context: Auth0RuntimeContext, state: string) {
+    if (state.startsWith('share:')) {
+        try {
+            const { payload } = await jwtDecrypt(state.slice(6), await stateKey(context), {
+                audience: assertSiteInstallation(context.environment).site,
+                keyManagementAlgorithms: ['dir'],
+                contentEncryptionAlgorithms: ['A256GCM'],
+            });
+            return typeof payload.location === 'string'
+                ? resolveSharedURL(context, payload.location)
+                : null;
+        } catch (error) {
+            if (error instanceof errors.JOSEError) {
+                logger.info('rejected the Auth0 state', {
+                    site: assertSiteInstallation(context.environment).site,
+                    reason: error.code,
+                });
+                return null;
+            }
+            throw error;
+        }
+    }
+    const { published } = await getPublishedContentUrls(context);
+    if (!published) {
+        return null;
+    }
+    const url = new URL(published + (state && !state.startsWith('/') ? '/' : '') + state);
+    return url.origin === new URL(published).origin ? url : null;
+}
+
 /**
  * Log the visitor out of Auth0 when a logout URL is configured, and otherwise send them
  * straight back to the site.
@@ -298,10 +391,12 @@ function assertSiteInstallation(environment: Auth0RuntimeEnvironment) {
 async function handleLogout(
     context: Auth0RuntimeContext,
     siteInstallation: ReturnType<typeof assertSiteInstallation>,
+    location?: string,
 ): Promise<Response> {
     const configuration = siteInstallation.configuration;
-    const publishedContentUrls = await getPublishedContentUrls(context);
-    const siteURL = publishedContentUrls?.published;
+    const siteURL = location?.startsWith('https://')
+        ? (await resolveSharedURL(context, location))?.href
+        : (await getPublishedContentUrls(context)).published;
     const logoutURL = configuration.logout_url;
 
     if (logoutURL) {
@@ -324,7 +419,10 @@ async function handleLogout(
 
     // Nothing to log out of upstream: send the visitor to the site root.
     logger.info('redirecting the visitor to the site without logging them out of Auth0');
-    return Response.redirect(siteURL ?? siteInstallation.urls.publicEndpoint);
+    if (!siteURL) {
+        throw new IntegrationError('invalid_input');
+    }
+    return Response.redirect(siteURL);
 }
 
 const handleFetchEvent: FetchEventCallback<Auth0RuntimeContext> = async (request, context) => {
@@ -338,7 +436,11 @@ const handleFetchEvent: FetchEventCallback<Auth0RuntimeContext> = async (request
 
         router.get('/visitor-auth/response', async (request) => {
             if ('site' in siteInstallation && siteInstallation.site) {
-                const publishedContentUrls = await getPublishedContentUrls(context);
+                const state = request.query.state ?? '';
+                const url = typeof state === 'string' ? await callbackURL(context, state) : null;
+                if (!url) {
+                    return new Response('Invalid or expired site return URL', { status: 400 });
+                }
 
                 const includeClaimsInToken = siteInstallation?.configuration.enrich_session;
                 const issuerBaseUrl = siteInstallation?.configuration.issuer_base_url;
@@ -437,18 +539,7 @@ const handleFetchEvent: FetchEventCallback<Auth0RuntimeContext> = async (request
                         privateKey,
                     );
 
-                    const publishedContentUrl = publishedContentUrls?.published;
-                    if (!publishedContentUrl || !jwtToken) {
-                        return new Response(
-                            "Error: Either JWT token or site's published URL is missing",
-                            {
-                                status: 500,
-                            },
-                        );
-                    }
-
-                    const url = new URL(`${publishedContentUrl}${request.query.state || ''}`);
-                    url.searchParams.append('jwt_token', jwtToken);
+                    url.searchParams.set('jwt_token', jwtToken);
 
                     return Response.redirect(url.toString());
                 } catch (e) {
@@ -487,7 +578,7 @@ export default createIntegration({
         const siteInstallation = assertSiteInstallation(environment);
 
         if (event.action === 'logout') {
-            return handleLogout(context, siteInstallation);
+            return handleLogout(context, siteInstallation, event.location);
         }
 
         const installationURL = siteInstallation.urls.publicEndpoint;
@@ -495,7 +586,7 @@ export default createIntegration({
 
         const issuerBaseUrl = configuration.issuer_base_url;
         const clientId = configuration.client_id;
-        const location = event.location ? event.location : '';
+        const location = event.location ?? '';
         if (!clientId || !issuerBaseUrl) {
             throw new IntegrationError('configuration_required');
         }
@@ -507,7 +598,15 @@ export default createIntegration({
             url.searchParams.append('scope', 'openid');
         }
         url.searchParams.append('redirect_uri', `${installationURL}/visitor-auth/response`);
-        url.searchParams.append('state', location);
+        const state = location.startsWith('https://')
+            ? 'share:' +
+              (await new EncryptJWT({ location })
+                  .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
+                  .setAudience(siteInstallation.site)
+                  .setExpirationTime('30m')
+                  .encrypt(await stateKey(context)))
+            : location;
+        url.searchParams.append('state', state);
 
         // When present, include the `invitation` and `organization` search params in the authorize request to support Auth0 invitation flow.
         const additionalSearchParams = event.searchParams ?? {};
