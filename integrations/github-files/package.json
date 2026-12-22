@@ -4,7 +4,6 @@
     "private": true,
     "dependencies": {
         "dotenv": "^16.0.3",
-        "itty-router": "^3.0.12",
         "@gitbook/runtime": "*",
         "@gitbook/api": "*"
     },

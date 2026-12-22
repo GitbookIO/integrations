@@ -1,5 +1,4 @@
-import { IntegrationError } from '@gitbook/runtime';
-import type { GithubInstallationConfiguration, GithubRuntimeContext } from './types';
+import type { RuntimeContext } from '@gitbook/runtime';
 
 export interface GithubProps {
     url: string;
@@ -74,31 +73,28 @@ const getLinesFromGithubFile = (content: string[], lines: number[]) => {
     return content.slice(lines[0] - 1, lines[1]);
 };
 
-const getHeaders = (authorise: boolean, accessToken = '') => {
-    const headers: { 'User-Agent': string; Authorization?: string } = {
+/**
+ * Authenticate as the OAuth app itself, never as a user: GitHub only returns public data, with a
+ * higher rate limit than anonymous requests.
+ */
+const getHeaders = (context: RuntimeContext) => {
+    const { CLIENT_ID, CLIENT_SECRET } = context.environment.secrets;
+    return {
         'User-Agent': 'request',
+        Authorization: `Basic ${btoa(`${CLIENT_ID}:${CLIENT_SECRET}`)}`,
     };
-
-    if (authorise) {
-        headers.Authorization = `Bearer ${accessToken}`;
-    }
-
-    return headers;
 };
 
-const getGithubApiResponse = async (
-    headers: { 'User-Agent': string; Authorization?: string },
-    baseURL: string,
-) => {
+const getGithubApiResponse = async (headers: Record<string, string>, baseURL: string) => {
     const res = await fetch(baseURL, { headers }).catch((err) => {
         throw new Error(`Error fetching content from ${baseURL}. ${err}`);
     });
 
     if (!res.ok) {
-        if (res.status === 401) {
-            throw new IntegrationError('authentication_required');
-        }
-        if (res.status === 403 || res.status === 404) {
+        // GitHub also uses 403 for rate limits. Throw so the empty fallback isn't cached.
+        const isRateLimited =
+            res.headers.get('x-ratelimit-remaining') === '0' || res.headers.has('retry-after');
+        if ((res.status === 403 && !isRateLimited) || res.status === 404) {
             return false;
         }
         throw new Error(`Response status from ${baseURL}: ${res.status}`);
@@ -113,34 +109,25 @@ const fetchGithubFile = async (
     repoName: string,
     file: string,
     ref: string,
-    accessToken: string,
+    context: RuntimeContext,
 ) => {
     const baseURL = `https://api.github.com/repos/${orgName}/${repoName}/contents/${file}?ref=${ref}`;
-    const headers = getHeaders(accessToken !== '', accessToken);
 
-    return await getGithubApiResponse(headers, baseURL);
+    return await getGithubApiResponse(getHeaders(context), baseURL);
 };
 
-export const getGithubContent = async (url: string, context: GithubRuntimeContext) => {
+export const getGithubContent = async (url: string, context: RuntimeContext) => {
     const urlObject = splitGithubUrl(url);
     if (!urlObject) {
         return;
     }
 
-    let content: string | boolean = '';
-    const configuration = context.environment.installation
-        ?.configuration as GithubInstallationConfiguration;
-    const accessToken = configuration.oauth_credentials?.access_token;
-    if (!accessToken) {
-        throw new IntegrationError('authentication_required');
-    }
-
-    content = await fetchGithubFile(
+    let content = await fetchGithubFile(
         urlObject.orgName,
         urlObject.repoName,
         urlObject.fileName,
         urlObject.ref,
-        accessToken,
+        context,
     );
 
     if (content) {

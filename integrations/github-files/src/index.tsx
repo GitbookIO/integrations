@@ -1,16 +1,7 @@
-import { Router } from 'itty-router';
-
 import { ContentKitIcon } from '@gitbook/api';
-import {
-    createIntegration,
-    createComponent,
-    createOAuthHandler,
-    FetchEventCallback,
-} from '@gitbook/runtime';
+import { createIntegration, createComponent } from '@gitbook/runtime';
 
 import { getGithubContent, GithubProps } from './github';
-import { getGithubOAuthConfiguration } from './oauth';
-import { GithubRuntimeContext } from './types';
 import { getFileExtension } from './utils';
 
 const embedBlock = createComponent<
@@ -18,8 +9,7 @@ const embedBlock = createComponent<
     { visible: boolean },
     {
         action: 'show' | 'hide';
-    },
-    GithubRuntimeContext
+    }
 >({
     componentId: 'github-code-block',
     initialState: (props) => {
@@ -145,37 +135,6 @@ const embedBlock = createComponent<
     },
 });
 
-const handleFetchEvent: FetchEventCallback<GithubRuntimeContext> = async (request, context) => {
-    const { environment } = context;
-
-    const router = Router({
-        base: new URL(
-            environment.spaceInstallation?.urls?.publicEndpoint ||
-                environment.installation?.urls.publicEndpoint ||
-                environment.integration.urls.publicEndpoint,
-        ).pathname,
-    });
-
-    /*
-     * Authenticate the user using OAuth.
-     */
-    router.get(
-        '/oauth',
-        // @ts-ignore
-        createOAuthHandler(getGithubOAuthConfiguration(context)),
-    );
-
-    const response = await router.handle(request, context);
-    if (!response) {
-        return new Response(`No route matching ${request.method} ${request.url}`, {
-            status: 404,
-        });
-    }
-
-    return response;
-};
-
-export default createIntegration<GithubRuntimeContext>({
-    fetch: handleFetchEvent,
+export default createIntegration({
     components: [embedBlock],
 });
