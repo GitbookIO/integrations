@@ -16,6 +16,11 @@ export async function getIssue(
         throw new IntegrationError('authentication_required');
     }
 
+    // Sentry issue IDs are numeric.
+    if (!/^\d+$/.test(issueId)) {
+        throw new IntegrationError('invalid_input');
+    }
+
     const response = await fetch(`https://sentry.io/api/0/issues/${issueId}/`, {
         headers: { Authorization: `Bearer ${token}` },
     });
