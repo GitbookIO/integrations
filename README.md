@@ -98,7 +98,6 @@ It also hosts the default integrations provided by the GitBook team, organized b
 | -------------------------------------------- | ------------------------------------------------------------------------------------ |
 | [Arcade](./integrations/arcade/)             | Embed interactive product demos in your documentation.                               |
 | [Figma](./integrations/figma/)               | Embed Figma files and designs directly into GitBook pages.                           |
-| [GitHub Files](./integrations/github-files/) | View GitHub files or permalinks into code blocks.                                    |
 | [GitLab Files](./integrations/gitlab-files/) | View GitLab files or permalinks into code blocks.                                    |
 | [Jira](./integrations/jira/)                 | Embed Jira issues directly in your GitBook documentation.                            |
 | [Linear](./integrations/linear/)             | Embed Linear issues directly in your GitBook documentation.                          |
