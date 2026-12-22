@@ -8,7 +8,7 @@ const ORIGINAL_FETCH = globalThis.fetch;
 const CONTEXT = {
     environment: { installation: { configuration: { auth_token: 'test-token' } } },
 } as SentryRuntimeContext;
-const request = () =>
+const request = (issueId = '123') =>
     embedBlock.render(
         {
             type: 'ui_render',
@@ -16,7 +16,7 @@ const request = () =>
             installationId: 'installation',
             spaceId: 'space',
             componentId: 'embed',
-            props: { issueId: '123' },
+            props: { issueId },
             context: { type: 'document', spaceId: 'space', editable: false, theme: 'light' },
         },
         CONTEXT,
@@ -53,3 +53,16 @@ it.each([429, 503])('keeps HTTP %s unexpected', async (status) => {
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(ExposableError);
 });
+
+it.each(['PROJ-1', '123abc', '123/events'])(
+    'reports the issue ID %s as invalid input',
+    async (issueId) => {
+        const fetchMock = mock(async () => Response.json({}));
+        globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+        const error = await request(issueId).catch((error) => error);
+        expect(error).toBeInstanceOf(IntegrationError);
+        expect(error).toMatchObject({ reason: 'invalid_input' });
+        expect(fetchMock).not.toHaveBeenCalled();
+    },
+);
