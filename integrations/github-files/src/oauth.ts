@@ -1,4 +1,5 @@
 import type { OAuthConfig, OAuthResponse } from '@gitbook/runtime';
+import { fetchUserInstallations } from './installations';
 import type { GithubRuntimeContext } from './types';
 
 type GithubOAuthResponse = Partial<OAuthResponse> & { error?: string };
@@ -12,10 +13,9 @@ export function getGithubOAuthConfiguration(
         clientSecret: context.environment.secrets.CLIENT_SECRET,
         authorizeURL: 'https://github.com/login/oauth/authorize',
         accessTokenURL: 'https://github.com/login/oauth/access_token',
-        scopes: ['repo'],
-        prompt: 'consent',
+        prompt: 'select_account',
         pkce: true,
-        extractCredentials: (response) => {
+        extractCredentials: async (response) => {
             // GitHub can return an OAuth error in an HTTP 200 response. Reject it before
             // createOAuthHandler replaces the installation's existing credentials.
             if (
@@ -28,20 +28,18 @@ export function getGithubOAuthConfiguration(
                 );
             }
 
+            // The user token only proves which installations the user can access. It isn't saved.
+            const installations = await fetchUserInstallations(response.access_token);
+
             return {
                 configuration: {
-                    oauth_credentials: {
-                        access_token: response.access_token,
-                        // Non-expiring OAuth tokens do not include expires_in.
-                        ...(typeof response.expires_in === 'number' &&
-                        Number.isFinite(response.expires_in) &&
-                        response.expires_in > 0
-                            ? { expires_at: Date.now() + response.expires_in * 1000 }
-                            : {}),
-                        ...(typeof response.refresh_token === 'string' && response.refresh_token
-                            ? { refresh_token: response.refresh_token }
-                            : {}),
-                    },
+                    installations,
+                    // With several accounts, the user picks the ones to share with GitBook.
+                    ...(installations.length === 1
+                        ? { selected_installations: [`${installations[0].id}`] }
+                        : {}),
+                    // Drop the token saved by the previous OAuth app.
+                    oauth_credentials: undefined,
                 },
             };
         },

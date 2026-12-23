@@ -22,7 +22,10 @@ summary: |
 
     # Configure
 
-    In order to view code from private repositories, you'll need to authorize with your GitHub Account in the integration's configuration page.
+    1. In the integration's configuration, install the GitHub app on your GitHub account or organization, and select the repositories it can read. An organization owner may need to approve the installation.
+    2. Connect with GitHub, and select the accounts to show files from.
+
+    The app only has read access to the repositories you select. Files from public repositories can be displayed once an account is connected.
 script: ./src/index.tsx
 scopes: []
 blocks:
@@ -33,16 +36,10 @@ blocks:
           - https://github.com/*/*/blob/**
 configurations:
     account:
-        properties:
-            oauth_credentials:
-                type: button
-                title: Connection
-                description: Authorization between GitHub and GitBook.
-                button_text: Authorize
-                callback_url: /oauth
-        required:
-            - oauth_credentials
+        componentId: configure
 secrets:
-    CLIENT_ID: ${{ env.UNFURL_GITHUB_CLIENT_ID }}
-    CLIENT_SECRET: ${{ env.UNFURL_GITHUB_CLIENT_SECRET }}
+    APP_INSTALL_URL: ${{ env.GITHUBFILES_APP_URL }}
+    CLIENT_ID: ${{ env.GITHUBFILES_CLIENT_ID }}
+    CLIENT_SECRET: ${{ env.GITHUBFILES_CLIENT_SECRET }}
+    PRIVATE_KEY: ${{ env.GITHUBFILES_PRIVATE_KEY }}
 target: space

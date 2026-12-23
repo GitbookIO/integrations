@@ -3,7 +3,11 @@ import { createOAuthHandler } from '@gitbook/runtime';
 import { getGithubOAuthConfiguration } from '../src/oauth';
 import type { GithubRuntimeContext } from '../src/types';
 
-const existingCredentials = { access_token: 'existing-test-token' };
+const existingConfiguration = {
+    oauth_credentials: { access_token: 'token-of-the-previous-oauth-app' },
+    installations: [{ id: 1, account: 'first' }],
+    selected_installations: ['1'],
+};
 const transactionId = 't'.repeat(43);
 
 function createContext() {
@@ -16,7 +20,7 @@ function createContext() {
             },
             installation: {
                 id: 'test-installation',
-                configuration: { oauth_credentials: { ...existingCredentials } },
+                configuration: existingConfiguration,
             },
             secrets: { CLIENT_ID: 'test-client', CLIENT_SECRET: 'test-secret' },
         },
@@ -24,6 +28,9 @@ function createContext() {
             integrations: {
                 consumeIntegrationOAuthTransaction: mock(async () => ({
                     data: { installation: 'test-installation', codeVerifier: 'test-code-verifier' },
+                })),
+                getIntegrationInstallationById: mock(async () => ({
+                    data: { configuration: existingConfiguration },
                 })),
                 updateIntegrationInstallation: updateInstallation,
             },
@@ -65,9 +72,6 @@ describe('GitHub Files OAuth callback', () => {
 
             expect(fetch).toHaveBeenCalledTimes(1);
             expect(updateInstallation).not.toHaveBeenCalled();
-            expect(context.environment.installation?.configuration.oauth_credentials).toEqual(
-                existingCredentials,
-            );
         });
     }
 
@@ -93,55 +97,84 @@ describe('GitHub Files OAuth callback', () => {
         });
     }
 
-    it('replaces the connection after a successful non-expiring token exchange', async () => {
+    /** Mock the token exchange, then the installations GitHub lists for the user. */
+    function mockConnection(pages: { id: number; account: { login: string } }[][]) {
         spyOn(console, 'debug').mockImplementation(() => {});
-        const fetch = spyOn(globalThis, 'fetch').mockResolvedValue(
-            Response.json({ access_token: 'replacement-test-token', token_type: 'bearer' }),
+        const fetch = spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+            Response.json({ access_token: 'user-token', refresh_token: 'refresh-token' }),
         );
+        for (const installations of pages) {
+            fetch.mockResolvedValueOnce(Response.json({ installations }));
+        }
+        return fetch;
+    }
+
+    async function connect() {
         const { context, updateInstallation } = createContext();
-        const handler = createOAuthHandler(getGithubOAuthConfiguration(context));
-
-        const response = await handler(callbackRequest(), context);
-
-        expect(response.status).toBe(200);
-        expect(fetch).toHaveBeenCalledWith(
-            'https://github.com/login/oauth/access_token',
-            expect.objectContaining({
-                body: expect.stringContaining('code_verifier=test-code-verifier'),
-            }),
-        );
-        expect(updateInstallation).toHaveBeenCalledTimes(1);
-        expect(updateInstallation).toHaveBeenCalledWith('github-files-test', 'test-installation', {
-            configuration: { oauth_credentials: { access_token: 'replacement-test-token' } },
-            oauthTransaction: transactionId,
+        const handler = createOAuthHandler(getGithubOAuthConfiguration(context), {
+            replace: false,
         });
-    });
+        const response = await handler(callbackRequest(), context);
+        expect(response.status).toBe(200);
+        expect(updateInstallation).toHaveBeenCalledTimes(1);
+        const [, , update] = updateInstallation.mock.calls[0] as unknown as [
+            string,
+            string,
+            object,
+        ];
+        // As sent to the API.
+        return JSON.parse(JSON.stringify(update));
+    }
 
-    it('retains expiry and refresh metadata when GitHub supplies it', async () => {
-        spyOn(console, 'debug').mockImplementation(() => {});
-        spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
-        spyOn(globalThis, 'fetch').mockResolvedValue(
-            Response.json({
-                access_token: 'replacement-test-token',
-                expires_in: 28_800,
-                refresh_token: 'refresh-test-token',
-            }),
-        );
-        const { context, updateInstallation } = createContext();
-        const handler = createOAuthHandler(getGithubOAuthConfiguration(context));
+    it('saves and selects the only installation, without any token', async () => {
+        const fetch = mockConnection([[{ id: 2, account: { login: 'org' } }]]);
 
-        await handler(callbackRequest(), context);
-
-        expect(updateInstallation).toHaveBeenCalledWith('github-files-test', 'test-installation', {
+        expect(await connect()).toEqual({
             configuration: {
-                oauth_credentials: {
-                    access_token: 'replacement-test-token',
-                    expires_at: 1_800_028_800_000,
-                    refresh_token: 'refresh-test-token',
-                },
+                installations: [{ id: 2, account: 'org' }],
+                selected_installations: ['2'],
             },
             oauthTransaction: transactionId,
         });
+        expect(fetch.mock.calls[0][1]?.body).toContain('code_verifier=test-code-verifier');
+        expect(new Headers(fetch.mock.calls[1][1]?.headers).get('authorization')).toBe(
+            'Bearer user-token',
+        );
+    });
+
+    it('keeps the selection when the user can access several installations', async () => {
+        mockConnection([
+            [
+                { id: 1, account: { login: 'first' } },
+                { id: 2, account: { login: 'second' } },
+            ],
+        ]);
+
+        expect((await connect()).configuration).toEqual({
+            installations: [
+                { id: 1, account: 'first' },
+                { id: 2, account: 'second' },
+            ],
+            selected_installations: ['1'],
+        });
+    });
+
+    it('lists every page of installations', async () => {
+        const page = Array.from({ length: 100 }, (_, id) => ({ id, account: { login: `${id}` } }));
+        mockConnection([page, [{ id: 100, account: { login: '100' } }]]);
+        expect((await connect()).configuration.installations).toHaveLength(101);
+    });
+
+    it('does not change the connection when installations cannot be listed', async () => {
+        spyOn(console, 'debug').mockImplementation(() => {});
+        spyOn(globalThis, 'fetch')
+            .mockResolvedValueOnce(Response.json({ access_token: 'user-token' }))
+            .mockResolvedValueOnce(new Response(null, { status: 503 }));
+        const { context, updateInstallation } = createContext();
+        const handler = createOAuthHandler(getGithubOAuthConfiguration(context));
+
+        await expect(handler(callbackRequest(), context)).rejects.toThrow('HTTP 503');
+        expect(updateInstallation).not.toHaveBeenCalled();
     });
 
     it('also preserves the existing connection for a failed legacy callback', async () => {
