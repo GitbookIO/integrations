@@ -127,7 +127,7 @@ export const embedBlock = createComponent<
                     }
                     hint={
                         isUnavailable
-                            ? "GitBook can't access this file. Check that the link is correct and that the GitHub App can read this repository."
+                            ? "GitBook can't access this file. Check that the link is correct and that the GitHub App is installed on this repository."
                             : undefined
                     }
                     icon={

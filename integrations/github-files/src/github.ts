@@ -138,6 +138,9 @@ export const getGithubContent = async (url: string, context: GithubRuntimeContex
         urlObject.orgName,
         urlObject.repoName,
     );
+    if (!accessToken) {
+        return { content: false, fileName: urlObject.fileName };
+    }
 
     let content = await fetchGithubFile(
         urlObject.orgName,

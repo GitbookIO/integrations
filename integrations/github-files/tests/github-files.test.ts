@@ -89,34 +89,31 @@ describe('GitHub access tokens', () => {
         ]);
     });
 
-    it('falls back to a token without contents access when the repository is not selected', async () => {
-        const { tokenRequests, fileRequests } = mockGithub([
-            new Response(null, { status: 422 }),
-            token('public-token'),
-        ]);
+    it('does not read the file when the repository is not selected on GitHub', async () => {
+        const { tokenRequests, fileRequests } = mockGithub([new Response(null, { status: 422 })]);
 
-        await getGithubContent(FILE_URL, createContext());
-
-        expect(tokenRequests.map(({ installation, body }) => ({ installation, body }))).toEqual([
-            {
-                installation: '2',
-                body: { repositories: ['repo'], permissions: { contents: 'read' } },
-            },
-            { installation: '2', body: { permissions: { metadata: 'read' } } },
-        ]);
-        expect(fileRequests[0].authorization).toBe('Bearer public-token');
+        expect(await getGithubContent(FILE_URL, createContext())).toEqual({
+            content: false,
+            fileName: 'file.md',
+        });
+        expect(tokenRequests).toHaveLength(1);
+        expect(fileRequests).toEqual([]);
     });
 
-    it('never uses the installation of an account that is not selected', async () => {
-        const { tokenRequests } = mockGithub([token()]);
-        await getGithubContent(
-            'https://github.com/unselected/repo/blob/main/file.md',
-            createContext(),
-        );
-        expect(tokenRequests.map(({ installation, body }) => ({ installation, body }))).toEqual([
-            { installation: '1', body: { permissions: { metadata: 'read' } } },
-        ]);
-    });
+    it.each(['unselected', 'unknown'])(
+        'does not call GitHub for the %s account',
+        async (account) => {
+            const { tokenRequests, fileRequests } = mockGithub([]);
+
+            expect(
+                await getGithubContent(
+                    `https://github.com/${account}/repo/blob/main/file.md`,
+                    createContext(),
+                ),
+            ).toEqual({ content: false, fileName: 'file.md' });
+            expect([...tokenRequests, ...fileRequests]).toEqual([]);
+        },
+    );
 
     it('requires connecting when only a token of the previous OAuth app is saved', async () => {
         const { tokenRequests, fileRequests } = mockGithub([]);

@@ -25,7 +25,7 @@ summary: |
     1. In the integration's configuration, install the GitHub app on your GitHub account or organization, and select the repositories it can read. An organization owner may need to approve the installation.
     2. Connect with GitHub, and select the accounts to show files from.
 
-    The app only has read access to the repositories you select. Files from public repositories can be displayed once an account is connected.
+    The app only has read access to the repositories you select. Files from other repositories, including public ones, can't be displayed.
 script: ./src/index.tsx
 scopes: []
 blocks:
