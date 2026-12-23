@@ -6,8 +6,8 @@ import type { GithubInstallation, GithubRuntimeContext } from './types';
 /**
  * Create a short-lived, read-only token to read a file of a repository.
  *
- * The token is limited to the repository when the app is installed on it. Otherwise only a public
- * repository can be read, which any installation token allows.
+ * The token is limited to the repository when the app is installed on it. Otherwise it has no
+ * access to file contents in the installation, so only a public repository can be read.
  */
 export async function createFileAccessToken(
     context: GithubRuntimeContext,
@@ -21,7 +21,10 @@ export async function createFileAccessToken(
         ({ account }) => account.toLowerCase() === owner.toLowerCase(),
     );
     if (ownerInstallation) {
-        const response = await requestInstallationToken(appToken, ownerInstallation, [repository]);
+        const response = await requestInstallationToken(appToken, ownerInstallation, {
+            repositories: [repository],
+            permissions: { contents: 'read' },
+        });
         // GitHub rejects the request when the installation doesn't include the repository.
         if (response.status !== 422) {
             return readInstallationToken(response);
@@ -29,7 +32,9 @@ export async function createFileAccessToken(
     }
 
     return readInstallationToken(
-        await requestInstallationToken(appToken, ownerInstallation ?? installations[0]),
+        await requestInstallationToken(appToken, ownerInstallation ?? installations[0], {
+            permissions: { metadata: 'read' },
+        }),
     );
 }
 
@@ -51,7 +56,7 @@ async function createAppToken(context: GithubRuntimeContext): Promise<string> {
 function requestInstallationToken(
     appToken: string,
     installation: GithubInstallation,
-    repositories?: string[],
+    access: { repositories?: string[]; permissions: Record<string, 'read'> },
 ): Promise<Response> {
     return fetch(`https://api.github.com/app/installations/${installation.id}/access_tokens`, {
         method: 'POST',
@@ -60,7 +65,7 @@ function requestInstallationToken(
             Accept: 'application/vnd.github+json',
             Authorization: `Bearer ${appToken}`,
         },
-        body: JSON.stringify({ repositories, permissions: { contents: 'read' } }),
+        body: JSON.stringify(access),
     });
 }
 

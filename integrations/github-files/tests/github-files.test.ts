@@ -89,7 +89,7 @@ describe('GitHub access tokens', () => {
         ]);
     });
 
-    it('falls back to a token for public files when the repository is not selected', async () => {
+    it('falls back to a token without contents access when the repository is not selected', async () => {
         const { tokenRequests, fileRequests } = mockGithub([
             new Response(null, { status: 422 }),
             token('public-token'),
@@ -102,7 +102,7 @@ describe('GitHub access tokens', () => {
                 installation: '2',
                 body: { repositories: ['repo'], permissions: { contents: 'read' } },
             },
-            { installation: '2', body: { permissions: { contents: 'read' } } },
+            { installation: '2', body: { permissions: { metadata: 'read' } } },
         ]);
         expect(fileRequests[0].authorization).toBe('Bearer public-token');
     });
@@ -113,7 +113,9 @@ describe('GitHub access tokens', () => {
             'https://github.com/unselected/repo/blob/main/file.md',
             createContext(),
         );
-        expect(tokenRequests.map(({ installation }) => installation)).toEqual(['1']);
+        expect(tokenRequests.map(({ installation, body }) => ({ installation, body }))).toEqual([
+            { installation: '1', body: { permissions: { metadata: 'read' } } },
+        ]);
     });
 
     it('requires connecting when only a token of the previous OAuth app is saved', async () => {
