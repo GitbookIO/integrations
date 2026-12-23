@@ -1,5 +1,11 @@
 # @gitbook/integration-va-auth0
 
+## 0.6.3
+
+### Patch Changes
+
+- 287117e: Return visitors to their original share link after Auth0 login and logout on sites with adaptive content.
+
 ## 0.6.2
 
 ### Patch Changes
