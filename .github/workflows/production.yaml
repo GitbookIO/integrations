@@ -5,17 +5,19 @@ on:
         types: [published]
 
 jobs:
-    prepare-integrations-production:
+    select-integration-production:
         if: startsWith(github.event.release.tag_name, '@gitbook/integration-')
-        name: Prepare integration for production
+        name: Select integration for production
         runs-on: ubuntu-latest
         permissions:
             contents: read
         outputs:
             integration-package: ${{ steps.integration-package.outputs.integrationPackage }}
-            pages-digest: ${{ steps.pages.outputs.digest }}
-            publish-digest: ${{ steps.digest.outputs.value }}
         steps:
+            - name: Checkout
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false
             # The tag name comes from the release event: validate it before any use.
             - name: Get integration package name
               id: integration-package
@@ -26,8 +28,27 @@ jobs:
                       echo "::error::Unexpected release tag: $TAG_NAME"
                       exit 1
                   fi
-                  echo "integrationPackage=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+                  package="${BASH_REMATCH[1]}"
+                  manifest=$(jq -ce --arg name "$package" 'select(.name == $name)' integrations/*/package.json)
+                  # Changesets also releases integrations that are not published to production.
+                  if ! jq -e '.scripts["publish-integrations"]' <<<"$manifest" > /dev/null; then
+                      echo "::notice::$package has no production publish command."
+                      exit 0
+                  fi
+                  echo "integrationPackage=$package" >> "$GITHUB_OUTPUT"
 
+    prepare-integrations-production:
+        name: Prepare integration for production
+        needs: select-integration-production
+        if: needs.select-integration-production.outputs.integration-package != ''
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        outputs:
+            integration-package: ${{ needs.select-integration-production.outputs.integration-package }}
+            pages-digest: ${{ steps.pages.outputs.digest }}
+            publish-digest: ${{ steps.digest.outputs.value }}
+        steps:
             - name: Checkout
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
@@ -56,12 +77,13 @@ jobs:
                   name: integration-pages-production
                   path: dist/
                   if-no-files-found: error
-                  retention-days: 1
+                  # Matches the 30 days GitHub lets a job wait for approval.
+                  retention-days: 30
 
             - name: Build integration dependencies
               run: bunx turbo run build --filter="$INTEGRATION_PACKAGE"
               env:
-                  INTEGRATION_PACKAGE: ${{ steps.integration-package.outputs.integrationPackage }}
+                  INTEGRATION_PACKAGE: ${{ needs.select-integration-production.outputs.integration-package }}
             - name: Prepare publish request
               run: bun scripts/prepare-ci-publish.mjs production "$RUNNER_TEMP/publish"
             - name: Record artifact digest
@@ -77,7 +99,8 @@ jobs:
                   name: integration-publish-production
                   path: ${{ runner.temp }}/publish
                   if-no-files-found: error
-                  retention-days: 1
+                  # Matches the 30 days GitHub lets a job wait for approval.
+                  retention-days: 30
 
     deploy-integration-to-production:
         name: Publish integrations to production
@@ -99,6 +122,8 @@ jobs:
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version-file: 'package.json'
+                  # A cached binary could have been replaced by an install script in another job.
+                  no-cache: true
             - name: Download publish requests
               uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
               with:
@@ -160,7 +185,9 @@ jobs:
         name: Publish prepared production Pages assets
         needs: [prepare-integrations-production, deploy-integration-to-production]
         runs-on: ubuntu-latest
-        environment: production
+        # No reviewers: this job follows the approved Worker publish, and one waiting for approval
+        # would block every later upload in its queue.
+        environment: production-pages
         permissions:
             contents: read
         concurrency:
@@ -174,6 +201,8 @@ jobs:
             - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version-file: 'package.json'
+                  # A cached binary could have been replaced by an install script in another job.
+                  no-cache: true
             - name: Install locked uploader without running dependency scripts
               run: bun install --frozen-lockfile --ignore-scripts
             - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0

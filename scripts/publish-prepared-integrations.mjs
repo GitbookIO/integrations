@@ -18,9 +18,22 @@ if (mode === '--check') {
     console.log(`Validated ${scripts.size} integration scripts for ${target}`);
     process.exit(0);
 }
-for (const [file, { identity, manifestPath, manifest }] of entries) {
+
+// One refused integration must not keep the others on their old version.
+const failed = [];
+for (const [file, entry] of entries) {
+    try {
+        await publishIntegration(entry, scripts.get(file));
+    } catch (error) {
+        console.error(error instanceof Error ? error.message : error);
+        failed.push(entry.identity.name);
+    }
+}
+if (failed.length) throw new Error(`Could not publish ${failed.join(', ')}`);
+
+async function publishIntegration({ identity, manifestPath, manifest }, script) {
     const name = identity.name;
-    const body = await createPublishBody(manifestPath, manifest, scripts.get(file));
+    const body = await createPublishBody(manifestPath, manifest, script);
 
     if (body.secrets !== undefined) {
         if (!body.secrets || typeof body.secrets !== 'object' || Array.isArray(body.secrets)) {
@@ -45,7 +58,7 @@ for (const [file, { identity, manifestPath, manifest }] of entries) {
                             throw new Error(`Invalid 1Password vault for ${name}`);
                         }
                         try {
-                            return execFileSync('op', ['read', '--no-newline', ref], {
+                            const secret = execFileSync('op', ['read', '--no-newline', ref], {
                                 encoding: 'utf8',
                                 stdio: ['ignore', 'pipe', 'pipe'],
                                 env: {
@@ -53,6 +66,8 @@ for (const [file, { identity, manifestPath, manifest }] of entries) {
                                     OP_SERVICE_ACCOUNT_TOKEN: process.env.OP_SERVICE_ACCOUNT_TOKEN,
                                 },
                             });
+                            maskValue(secret);
+                            return secret;
                         } catch {
                             throw new Error(`Could not resolve a 1Password secret for ${name}`);
                         }
@@ -72,7 +87,7 @@ for (const [file, { identity, manifestPath, manifest }] of entries) {
     if (!response.ok) throw new Error(`GitHub OIDC request failed with HTTP ${response.status}`);
     const { value: token } = await response.json();
     if (typeof token !== 'string' || !token) throw new Error('GitHub OIDC response has no token');
-    console.log(`::add-mask::${token}`);
+    maskValue(token);
 
     const publish = await fetch(`${endpoint}/v1/integrations/${encodeURIComponent(name)}`, {
         method: 'POST',
@@ -80,6 +95,24 @@ for (const [file, { identity, manifestPath, manifest }] of entries) {
         body: JSON.stringify({ ...body, organization }),
         redirect: 'error',
     });
-    if (!publish.ok) throw new Error(`Publishing ${name} failed with HTTP ${publish.status}`);
+    if (!publish.ok) {
+        const reason = await readErrorMessage(publish);
+        throw new Error(`Publishing ${name} failed with HTTP ${publish.status}: ${reason}`);
+    }
     console.log(`Published ${name}`);
+}
+
+/** Hide a value GitHub does not know as a secret. Line breaks must be escaped in the command. */
+function maskValue(value) {
+    const escaped = value.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+    console.log(`::add-mask::${escaped}`);
+}
+
+/** The API names the refused claims or the conflicting release. Log that field only. */
+async function readErrorMessage(response) {
+    const body = await response.json().catch(() => undefined);
+    const message = body?.error?.message;
+    return typeof message === 'string'
+        ? message.replace(/\s+/g, ' ').slice(0, 500)
+        : 'no error message in the response';
 }

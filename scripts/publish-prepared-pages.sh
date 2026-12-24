@@ -19,13 +19,13 @@ project=$(get_project)
 active=$(active_revision <<<"$project")
 branch=$(jq -er '.production_branch | strings | select(length > 0)' <<<"$project")
 if [[ -n $active ]]; then
-    [[ $active =~ ^[0-9a-f]{40}$ ]] || { echo 'Unexpected production Pages commit' >&2; exit 1; }
+    [[ $active =~ ^[0-9a-f]{40}$ ]] || { echo 'Unexpected active Pages commit' >&2; exit 1; }
     if git -C "$repo" merge-base --is-ancestor "$revision" "$active"; then
         echo "Pages already serves this commit or a newer one ($active)."
         exit 0
     fi
     git -C "$repo" merge-base --is-ancestor "$active" "$revision" || {
-        echo "Production Pages commit $active is outside this release's history." >&2
+        echo "Active Pages commit $active is outside this release's history." >&2
         exit 1
     }
 fi

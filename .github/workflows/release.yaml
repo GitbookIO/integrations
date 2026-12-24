@@ -57,10 +57,10 @@ jobs:
         name: Prepare integrations for staging
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
-        environment: staging
         permissions:
             contents: read
         outputs:
+            pages-digest: ${{ steps.pages.outputs.digest }}
             publish-digest: ${{ steps.digest.outputs.value }}
         steps:
             - name: Check Pages account isolation
@@ -82,12 +82,24 @@ jobs:
                   bun-version-file: 'package.json'
             - name: Install dependencies
               run: bun install --frozen-lockfile
-            - name: Publish all integrations assets to staging
-              run: bun run publish-assets
-              env:
-                  CLOUDFLARE_PAGES_PROJECT: ${{ secrets.INTEGRATIONS_ASSETS_STAGING_PROJECT }}
-                  CLOUDFLARE_ACCOUNT_ID: ${{ vars.STAGING_PAGES_ACCOUNT_ID }}
-                  CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_PAGES_API_TOKEN }}
+            - name: Prepare staging Pages assets
+              id: pages
+              run: |
+                  bun run build-assets
+                  if [[ -d functions ]]; then
+                      bun --no-install wrangler pages functions build functions \
+                          --outdir "$RUNNER_TEMP/pages-worker" --output-routes-path dist/_routes.json
+                      cp "$RUNNER_TEMP/pages-worker/index.js" dist/_worker.js
+                  fi
+                  digest=$(bash scripts/pages-assets-digest.sh dist)
+                  echo "digest=$digest" >> "$GITHUB_OUTPUT"
+            - name: Upload prepared Pages assets
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+              with:
+                  name: integration-pages-staging
+                  path: dist/
+                  if-no-files-found: error
+                  retention-days: 1
             - name: Build all integrations
               run: bun run build
             - name: Prepare publish requests
@@ -124,6 +136,8 @@ jobs:
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version-file: 'package.json'
+                  # A cached binary could have been replaced by an install script in another job.
+                  no-cache: true
             - name: Download publish requests
               uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
               with:
@@ -184,3 +198,39 @@ jobs:
                   PUBLISH_SECRET_GITHUBCOPILOT_APP_URL: ${{ secrets.GITHUBCOPILOT_STAGING_APP_URL }}
                   PUBLISH_SECRET_GITHUBCOPILOT_CLIENT_ID: ${{ secrets.GITHUBCOPILOT_STAGING_CLIENT_ID }}
                   PUBLISH_SECRET_GITHUBCOPILOT_CLIENT_SECRET: ${{ secrets.GITHUBCOPILOT_STAGING_CLIENT_SECRET }}
+
+    deploy-staging-assets:
+        name: Publish prepared staging Pages assets
+        needs: [prepare-integrations-staging, publish-integrations-staging]
+        runs-on: ubuntu-latest
+        environment: staging
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version-file: 'package.json'
+                  # A cached binary could have been replaced by an install script in another job.
+                  no-cache: true
+            - name: Install locked uploader without running dependency scripts
+              run: bun install --frozen-lockfile --ignore-scripts
+            - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+              with:
+                  name: integration-pages-staging
+                  path: ${{ runner.temp }}/pages/dist
+            - name: Verify prepared assets
+              env:
+                  EXPECTED_DIGEST: ${{ needs.prepare-integrations-staging.outputs.pages-digest }}
+              run: |
+                  digest=$(bash scripts/pages-assets-digest.sh "$RUNNER_TEMP/pages/dist")
+                  test "$digest" = "$EXPECTED_DIGEST"
+            - name: Deploy prepared assets
+              run: bash scripts/publish-prepared-pages.sh "$RUNNER_TEMP/pages"
+              env:
+                  CLOUDFLARE_PAGES_PROJECT: ${{ secrets.INTEGRATIONS_ASSETS_STAGING_PROJECT }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ vars.STAGING_PAGES_ACCOUNT_ID }}
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_PAGES_API_TOKEN }}
