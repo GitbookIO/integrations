@@ -1,5 +1,13 @@
 # @gitbook/cli
 
+## 0.34.11
+
+### Patch Changes
+
+- d72279e: Add `de-informal` to the `TranslationLanguage` enum (informal German interface language).
+- Updated dependencies [d72279e]
+  - @gitbook/api@0.228.0
+
 ## 0.34.10
 
 ### Patch Changes

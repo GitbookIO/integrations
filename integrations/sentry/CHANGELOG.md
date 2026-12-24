@@ -1,5 +1,13 @@
 # @gitbook/integration-sentry
 
+## 0.1.5
+
+### Patch Changes
+
+- 2df773c: Only request Sentry issues by their numeric ID.
+- Updated dependencies [d72279e]
+  - @gitbook/api@0.228.0
+
 ## 0.1.4
 
 ### Patch Changes
