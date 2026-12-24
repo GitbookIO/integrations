@@ -1,44 +1,72 @@
 import { spawn } from 'child_process';
-import * as path from 'path';
+
+const TUNNEL_READY_TIMEOUT_MS = 30_000;
+
+export interface DevTunnel {
+    url: string;
+    /** Stop the tunnel. Calling it more than once is fine. */
+    close(): void;
+}
 
 /**
- * Create a tunnel using `cloudflared` mapped to `localhost:{port}`
+ * Open a Cloudflare quick tunnel to `127.0.0.1:{port}` with the given `cloudflared` binary.
+ * `onExit` is called if `cloudflared` stops on its own once the tunnel is up.
  */
-export function createDevTunnel(port: number): Promise<string> {
+export function createDevTunnel(
+    port: number,
+    cloudflaredPath: string,
+    onExit: (code: number | null) => void,
+): Promise<DevTunnel> {
     return new Promise((resolve, reject) => {
-        let tunnelUrl: string;
-        let connectionsCount = 0;
-        const cloudflared = spawn(path.join(__dirname, 'cloudflared'), [
-            'tunnel',
-            '--no-autoupdate',
-            '--url',
-            `http://localhost:${port}`,
-        ]);
+        let url: string | undefined;
+        let ready = false;
+        let closing = false;
+        let output = '';
 
-        cloudflared.stderr.on('data', (data) => {
-            const output = data.toString();
+        const cloudflared = spawn(
+            cloudflaredPath,
+            ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`],
+            { stdio: ['ignore', 'ignore', 'pipe'] },
+        );
 
-            // Store the tunnel URL provided by cloudflare
-            const tunnelUrlOutput = output.match(/https:\/\/.*\.trycloudflare\.com/);
-            if (tunnelUrlOutput) {
-                tunnelUrl = tunnelUrlOutput[0];
+        const close = () => {
+            closing = true;
+            if (cloudflared.exitCode === null) {
+                cloudflared.kill('SIGTERM');
+            }
+        };
+
+        const timeout = setTimeout(() => {
+            close();
+            reject(new Error(`cloudflared did not open a tunnel in time:\n${output.trim()}`));
+        }, TUNNEL_READY_TIMEOUT_MS);
+
+        cloudflared.stderr.on('data', (data: Buffer) => {
+            const text = data.toString();
+            if (!ready) {
+                // Keep the output for the error message if the tunnel never comes up.
+                output = (output + text).slice(-4000);
             }
 
-            // Count the number of connections to the tunnel
-            // We need at least 1 connection to be able to use the tunnel
-            const tunnelConnectionOutput = output.match(/Registered tunnel/);
-            if (tunnelConnectionOutput) {
-                connectionsCount++;
-            }
-
-            if (connectionsCount >= 1) {
-                resolve(tunnelUrl);
+            url ??= text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/)?.[0];
+            if (!ready && url && /Registered tunnel connection/.test(text)) {
+                ready = true;
+                clearTimeout(timeout);
+                resolve({ url, close });
             }
         });
 
-        cloudflared.on('close', (code) => {
-            if (code !== 0) {
-                throw new Error(`cloudflared exited with code ${code}`);
+        cloudflared.on('error', (error) => {
+            clearTimeout(timeout);
+            reject(error);
+        });
+
+        cloudflared.on('exit', (code) => {
+            clearTimeout(timeout);
+            if (!ready) {
+                reject(new Error(`cloudflared exited with code ${code}:\n${output.trim()}`));
+            } else if (!closing) {
+                onExit(code);
             }
         });
     });
