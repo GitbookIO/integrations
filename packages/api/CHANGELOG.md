@@ -1,5 +1,11 @@
 # @gitbook/api
 
+## 0.228.0
+
+### Minor Changes
+
+- d72279e: Add `de-informal` to the `TranslationLanguage` enum (informal German interface language).
+
 ## 0.227.0
 
 ### Minor Changes

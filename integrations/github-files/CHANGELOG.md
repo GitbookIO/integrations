@@ -1,5 +1,16 @@
 # @gitbook/integration-github
 
+## 0.3.0
+
+### Minor Changes
+
+- cf9c5cf: Connect GitHub Files through a GitHub App with read-only access to the repositories you select.
+
+### Patch Changes
+
+- Updated dependencies [d72279e]
+  - @gitbook/api@0.228.0
+
 ## 0.2.9
 
 ### Patch Changes
