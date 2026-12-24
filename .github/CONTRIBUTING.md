@@ -42,6 +42,32 @@ You're also welcome to contribute updates or improvements to the packages living
 
 Package releases are driven by [changesets](https://github.com/changesets/changesets). Add one with `bun run changeset` (or write a `.changeset/*.md` file by hand) describing the change and the version bump for each affected package. Merges to `main` are then versioned and published automatically by the release workflow.
 
+The integrations in this repository are published only by these workflows: staging from `release.yaml` on each merge to `main`, production from `production.yaml` when an integration's release is published. They authenticate with the workflow's GitHub OIDC token, so `gitbook integration publish` from a laptop is refused for them, whatever token it uses.
+
+In both workflows, a preparation job builds the Workers, static assets, and Pages Functions without
+deployment credentials. A second job publishes the Workers, and a third verifies the prepared Pages
+files and uploads them. All integrations share one Pages project per environment, so an older run
+skips the upload if Pages already serves assets from a newer commit. Each production release waits
+for one approval, of the `production` environment, before the Worker publish. The Pages upload follows
+it without another approval. The prepared files are kept for 30 days, as long as GitHub lets a job wait for approval.
+
+Before switching workflows, put the staging Pages project in a separate Cloudflare account
+and verify its asset URLs and Functions. Set the repository variables `STAGING_PAGES_ACCOUNT_ID`
+and `PRODUCTION_PAGES_ACCOUNT_ID` to the accounts that own the respective projects.
+Issue one Pages Write token per account, restricted to that account alone. Store
+`STAGING_PAGES_API_TOKEN` in the `staging` GitHub environment and `PRODUCTION_PAGES_API_TOKEN`
+in a `production-pages` environment that allows only `@gitbook/integration-*` tags and has no required
+reviewers. Keep both token names exclusive to their
+environments. During the release pause, revoke the old shared Cloudflare token and remove the
+repository secret `CLOUDFLARE_PAGES_API_TOKEN` before resuming staging builds.
+
+Tags older than the integration's highest published version are refused, so re-running an earlier
+release does not roll an integration back. To undo a release, publish a higher version. A rotated secret
+also needs a higher version in production, and a new push to `main` in staging.
+
+Deploy Pages manually only from a commit on `main`. The workflows refuse to replace assets from a commit
+outside their history. To recover, deploy again with `--commit-hash` set to a commit on `main`.
+
 ##### Bumping `@gitbook/api` also bumps `@gitbook/cli`
 
 The `gitbook` CLI generates its command tree from the GitBook OpenAPI spec at build time. When you bump `@gitbook/api`, add a `@gitbook/cli` changeset in the same PR so the CLI is regenerated and republished with the new spec. A single changeset file can bump both:
