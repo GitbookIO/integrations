@@ -1,5 +1,7 @@
 import { IntegrationError } from '@gitbook/runtime';
-import type { GithubInstallationConfiguration, GithubRuntimeContext } from './types';
+import { createFileAccessToken } from './app';
+import { getSelectedInstallations } from './installations';
+import type { GithubRuntimeContext } from './types';
 
 export interface GithubProps {
     url: string;
@@ -74,20 +76,8 @@ const getLinesFromGithubFile = (content: string[], lines: number[]) => {
     return content.slice(lines[0] - 1, lines[1]);
 };
 
-const getHeaders = (authorise: boolean, accessToken = '') => {
-    const headers: { 'User-Agent': string; Authorization?: string } = {
-        'User-Agent': 'request',
-    };
-
-    if (authorise) {
-        headers.Authorization = `Bearer ${accessToken}`;
-    }
-
-    return headers;
-};
-
 const getGithubApiResponse = async (
-    headers: { 'User-Agent': string; Authorization?: string },
+    headers: { 'User-Agent': string; Authorization: string },
     baseURL: string,
 ) => {
     const res = await fetch(baseURL, { headers }).catch((err) => {
@@ -98,7 +88,11 @@ const getGithubApiResponse = async (
         if (res.status === 401) {
             throw new IntegrationError('authentication_required');
         }
-        if (res.status === 403 || res.status === 404) {
+        // GitHub also answers 403 when a rate limit is reached, which doesn't mean the file is
+        // inaccessible.
+        const isRateLimited =
+            res.headers.get('x-ratelimit-remaining') === '0' || res.headers.has('retry-after');
+        if ((res.status === 403 && !isRateLimited) || res.status === 404) {
             return false;
         }
         throw new Error(`Response status from ${baseURL}: ${res.status}`);
@@ -116,9 +110,11 @@ const fetchGithubFile = async (
     accessToken: string,
 ) => {
     const baseURL = `https://api.github.com/repos/${orgName}/${repoName}/contents/${file}?ref=${ref}`;
-    const headers = getHeaders(accessToken !== '', accessToken);
 
-    return await getGithubApiResponse(headers, baseURL);
+    return await getGithubApiResponse(
+        { 'User-Agent': 'request', Authorization: `Bearer ${accessToken}` },
+        baseURL,
+    );
 };
 
 export const getGithubContent = async (url: string, context: GithubRuntimeContext) => {
@@ -127,15 +123,26 @@ export const getGithubContent = async (url: string, context: GithubRuntimeContex
         return;
     }
 
-    let content: string | boolean = '';
-    const configuration = context.environment.installation
-        ?.configuration as GithubInstallationConfiguration;
-    const accessToken = configuration.oauth_credentials?.access_token;
-    if (!accessToken) {
+    const configuration = context.environment.installation?.configuration;
+    if (!configuration?.installations?.length) {
         throw new IntegrationError('authentication_required');
     }
+    const installations = getSelectedInstallations(configuration);
+    if (!installations.length) {
+        throw new IntegrationError('configuration_required');
+    }
 
-    content = await fetchGithubFile(
+    const accessToken = await createFileAccessToken(
+        context,
+        installations,
+        urlObject.orgName,
+        urlObject.repoName,
+    );
+    if (!accessToken) {
+        return { content: false, fileName: urlObject.fileName };
+    }
+
+    let content = await fetchGithubFile(
         urlObject.orgName,
         urlObject.repoName,
         urlObject.fileName,

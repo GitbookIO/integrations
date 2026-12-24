@@ -52,8 +52,10 @@ jobs:
                   GITBOOK_PROXY_SECRET: ${{ secrets.PROXY_SECRET }}
                   REFLAG_SECRET_KEY: ${{ secrets.REFLAG_SECRET_KEY }}
                   # GitHub Files
-                  UNFURL_GITHUB_CLIENT_ID: ${{ secrets.UNFURL_GITHUB_CLIENT_ID }}
-                  UNFURL_GITHUB_CLIENT_SECRET: ${{ secrets.UNFURL_GITHUB_CLIENT_SECRET }}
+                  GITHUBFILES_APP_URL: ${{ secrets.GITHUBFILES_PROD_APP_URL }}
+                  GITHUBFILES_CLIENT_ID: ${{ secrets.GITHUBFILES_PROD_CLIENT_ID }}
+                  GITHUBFILES_CLIENT_SECRET: ${{ secrets.GITHUBFILES_PROD_CLIENT_SECRET }}
+                  GITHUBFILES_PRIVATE_KEY: ${{ secrets.GITHUBFILES_PROD_PRIVATE_KEY }}
                   # GitLab
                   GITLAB_CLIENT_ID: ${{ secrets.GITLAB_CLIENT_ID }}
                   GITLAB_CLIENT_SECRET: ${{ secrets.GITLAB_CLIENT_SECRET }}

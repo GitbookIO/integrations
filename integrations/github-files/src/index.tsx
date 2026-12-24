@@ -8,12 +8,13 @@ import {
     FetchEventCallback,
 } from '@gitbook/runtime';
 
+import { configurationComponent } from './configuration';
 import { getGithubContent, GithubProps } from './github';
 import { getGithubOAuthConfiguration } from './oauth';
 import { GithubRuntimeContext } from './types';
 import { getFileExtension } from './utils';
 
-const embedBlock = createComponent<
+export const embedBlock = createComponent<
     { url?: string; visible?: boolean },
     { visible: boolean },
     {
@@ -89,6 +90,9 @@ const embedBlock = createComponent<
         }
 
         const { content, fileName } = found;
+        const isUnavailable = content === false;
+        // Published sites only show a card's hint when it has a title.
+        const showTitle = element.state.visible || isUnavailable;
         const fileExtension = await getFileExtension(fileName);
 
         return (
@@ -112,14 +116,19 @@ const embedBlock = createComponent<
                 ]}
             >
                 <card
-                    title={element.state.visible ? url : ''}
+                    title={showTitle ? url : ''}
                     onPress={
-                        element.state.visible
+                        showTitle
                             ? {
                                   action: '@ui.url.open',
                                   url,
                               }
                             : { action: 'null' }
+                    }
+                    hint={
+                        isUnavailable
+                            ? "GitBook can't access this file. Check that the link is correct and that the GitHub App is installed on this repository."
+                            : undefined
                     }
                     icon={
                         context.environment.integration.urls.icon ? (
@@ -162,8 +171,22 @@ const handleFetchEvent: FetchEventCallback<GithubRuntimeContext> = async (reques
     router.get(
         '/oauth',
         // @ts-ignore
-        createOAuthHandler(getGithubOAuthConfiguration(context)),
+        createOAuthHandler(getGithubOAuthConfiguration(context), { replace: false }),
     );
+
+    /*
+     * GitHub redirects here once the app is installed, or its installation requested. The
+     * installation is saved when connecting, so this page only says what to do next.
+     */
+    router.get('/setup', ({ url }) => {
+        const isRequest = new URL(url).searchParams.get('setup_action') === 'request';
+        return new Response(
+            isRequest
+                ? '<p>An organization owner needs to approve the app on GitHub. Once they have, go back to GitBook and connect with GitHub.</p>'
+                : '<p>The app is installed. Close this window, go back to GitBook and connect with GitHub.</p>',
+            { headers: { 'Content-Type': 'text/html' } },
+        );
+    });
 
     const response = await router.handle(request, context);
     if (!response) {
@@ -177,5 +200,5 @@ const handleFetchEvent: FetchEventCallback<GithubRuntimeContext> = async (reques
 
 export default createIntegration<GithubRuntimeContext>({
     fetch: handleFetchEvent,
-    components: [embedBlock],
+    components: [embedBlock, configurationComponent],
 });
