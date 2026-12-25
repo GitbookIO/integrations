@@ -30,3 +30,15 @@ it.each([403, 404])('retains the existing unavailable-file fallback for %s', asy
     );
     expect(result?.content).toBe(false);
 });
+
+it('decodes the file as UTF-8', async () => {
+    const text = 'Café – 東京 🚀';
+    globalThis.fetch = mock(async () =>
+        Response.json({ content: Buffer.from(text, 'utf8').toString('base64') }),
+    ) as unknown as typeof fetch;
+    const result = await getGitlabContent(
+        'https://gitlab.com/org/repo/-/blob/main/file.md',
+        CONTEXT,
+    );
+    expect(result?.content).toBe(text);
+});
