@@ -99,7 +99,9 @@ const getGithubApiResponse = async (
     }
 
     const body = await res.text();
-    return atob(JSON.parse(body).content);
+    // `atob` returns one character per byte, so the bytes still have to be decoded as UTF-8.
+    const bytes = Uint8Array.from(atob(JSON.parse(body).content), (char) => char.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
 };
 
 const fetchGithubFile = async (
