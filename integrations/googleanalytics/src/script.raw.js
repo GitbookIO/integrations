@@ -63,8 +63,10 @@
 
             win.history.pushState = new Proxy(win.history.pushState, {
                 apply: (target, thisArg, argArray) => {
-                    triggerView(win);
-                    return target.apply(thisArg, argArray);
+                    const result = target.apply(thisArg, argArray);
+                    // The page title changes just after the URL, so wait a tick to read both.
+                    setTimeout(() => triggerView(win), 0);
+                    return result;
                 },
             });
         }
