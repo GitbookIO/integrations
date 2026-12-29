@@ -2,10 +2,10 @@
     const id = '<TO_REPLACE>';
     const GRANTED_COOKIE = '__gitbook_cookie_granted';
 
-    function triggerView(win) {
+    function triggerView(win, { pathname, href } = win.location) {
         win.gtag('event', 'page_view', {
-            page_path: win.location.pathname,
-            page_location: win.location.href,
+            page_path: pathname,
+            page_location: href,
             page_title: win.document.title,
             send_to: 'tracking_views',
         });
@@ -64,8 +64,16 @@
             win.history.pushState = new Proxy(win.history.pushState, {
                 apply: (target, thisArg, argArray) => {
                     const result = target.apply(thisArg, argArray);
-                    // The page title changes just after the URL, so wait a tick to read both.
-                    setTimeout(() => triggerView(win), 0);
+                    const { pathname, href } = win.location;
+                    // The title changes after the URL, and stays empty until the page metadata arrives.
+                    const sendWhenTitled = (retries) => {
+                        if (win.document.title || retries === 0) {
+                            triggerView(win, { pathname, href });
+                        } else {
+                            setTimeout(sendWhenTitled, 50, retries - 1);
+                        }
+                    };
+                    setTimeout(sendWhenTitled, 0, 40);
                     return result;
                 },
             });
