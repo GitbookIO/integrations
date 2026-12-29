@@ -1,0 +1,120 @@
+import { describe, expect, it, mock } from 'bun:test';
+
+// The gitbook CLI bundles *.raw.js imports as text (see packages/cli/src/build.ts),
+// bun test does not, so provide the file content as module mock.
+const rawScript = await Bun.file(new URL('../src/script.raw.js', import.meta.url)).text();
+mock.module('../src/script.raw.js', () => ({ default: rawScript }));
+
+const { handleFetchEvent } = await import('../src/index');
+
+describe('fetch_published_script', () => {
+    const ID = '0a1b2c3d4e5f60718293a4b5';
+
+    async function generateScript(cookieyes_id?: string) {
+        const response = (await handleFetchEvent(
+            {} as any,
+            { environment: { siteInstallation: { configuration: { cookieyes_id } } } } as any,
+        )) as Response | undefined;
+        return response?.text();
+    }
+
+    it('injects the ID into the script', async () => {
+        expect(await generateScript(` ${ID} `)).toContain(
+            `'https://cdn-cookieyes.com/client_data/${ID}/script.js'`,
+        );
+    });
+
+    it('returns nothing when the ID is missing or invalid', async () => {
+        expect(await generateScript()).toBeUndefined();
+        expect(await generateScript('../evil')).toBeUndefined();
+        expect(await generateScript("a'; alert(1); '")).toBeUndefined();
+    });
+});
+
+describe('browser script', () => {
+    const ALL = { necessary: true, analytics: true, advertisement: true };
+    const PARTIAL = { necessary: true, analytics: true, advertisement: false };
+    const NONE = { necessary: true, analytics: false, advertisement: false };
+
+    // One page load, up to the moment CookieYes announces its state.
+    function load({
+        categories,
+        hasChosen = true,
+        isDisabled,
+        gpc = false,
+        session = new Map<string, string>(),
+    }: {
+        categories: Record<string, boolean>;
+        hasChosen?: boolean;
+        isDisabled: boolean | undefined;
+        gpc?: boolean;
+        session?: Map<string, string>;
+    }) {
+        const calls: string[] = [];
+        const listeners: Record<string, () => void> = {};
+        const win = {
+            addEventListener: (_type: string, callback: () => void) => callback(),
+            sessionStorage: {
+                getItem: (key: string) => session.get(key) ?? null,
+                setItem: (key: string, value: string) => session.set(key, value),
+                removeItem: (key: string) => session.delete(key),
+            },
+            getCkyConsent: () => ({ categories, isUserActionCompleted: hasChosen }),
+            GitBook: {
+                registerCookieBanner: (handler: any) =>
+                    handler({
+                        onApprove: () => calls.push('approve'),
+                        onReject: () => calls.push('reject'),
+                    }),
+                isCookiesTrackingDisabled: () => isDisabled,
+                isGlobalPrivacyControlEnabled: () => gpc,
+            },
+        };
+        const doc = {
+            createElement: () => ({}),
+            head: { appendChild: () => {} },
+            addEventListener: (type: string, callback: () => void) => {
+                listeners[type] = callback;
+            },
+        };
+        new Function('window', 'document', rawScript)(win, doc);
+        listeners.cookieyes_banner_load!();
+        return calls;
+    }
+
+    it('approves only when every category is accepted', () => {
+        expect(load({ categories: ALL, isDisabled: undefined })).toEqual(['approve']);
+        expect(load({ categories: PARTIAL, isDisabled: undefined })).toEqual(['reject']);
+        expect(load({ categories: NONE, isDisabled: undefined })).toEqual(['reject']);
+    });
+
+    it('waits while the visitor has not chosen', () => {
+        expect(load({ categories: NONE, hasChosen: false, isDisabled: undefined })).toEqual([]);
+    });
+
+    it('approves where CookieYes shows no banner and grants everything', () => {
+        expect(load({ categories: ALL, hasChosen: false, isDisabled: undefined })).toEqual([
+            'approve',
+        ]);
+    });
+
+    it('does not reload when GitBook already holds the decision', () => {
+        expect(load({ categories: ALL, isDisabled: false })).toEqual([]);
+        expect(load({ categories: NONE, isDisabled: true })).toEqual([]);
+    });
+
+    it('turns tracking off when consent was withdrawn or has expired', () => {
+        expect(load({ categories: NONE, isDisabled: false })).toEqual(['reject']);
+        expect(load({ categories: NONE, hasChosen: false, isDisabled: false })).toEqual(['reject']);
+    });
+
+    it('rejects under Global Privacy Control', () => {
+        expect(load({ categories: ALL, isDisabled: undefined, gpc: true })).toEqual(['reject']);
+    });
+
+    it('does not reload forever when CookieYes deletes the GitBook consent cookie', () => {
+        const session = new Map<string, string>();
+        expect(load({ categories: NONE, isDisabled: undefined, session })).toEqual(['reject']);
+        expect(load({ categories: NONE, isDisabled: undefined, session })).toEqual([]);
+    });
+});

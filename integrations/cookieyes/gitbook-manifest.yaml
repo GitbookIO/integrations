@@ -1,0 +1,57 @@
+name: cookieyes
+title: CookieYes Cookie Consent
+description: Add the CookieYes cookie consent banner to your published GitBook site.
+visibility: public
+organization: gitbook
+icon: ./assets/icon.png
+script: ./src/index.ts
+externalLinks:
+    - label: CookieYes documentation
+      url: https://www.cookieyes.com/documentation/
+# The following scope(s) are available only to GitBook Staff
+# See https://developer.gitbook.com/integrations/configurations#scopes
+scopes:
+    - site:script:inject
+    - site:script:cookies
+contentSecurityPolicy:
+    script-src: |
+        https://cdn-cookieyes.com;
+    connect-src: |
+        https://cdn-cookieyes.com
+        https://*.cookieyes.com;
+    img-src: |
+        https://cdn-cookieyes.com;
+    style-src: |
+        'unsafe-inline';
+summary: |
+    # Overview
+    This integration allows you to add the CookieYes consent banner on your published GitBook site.
+
+    # How it works
+    The integration loads your CookieYes script, so that the banner is displayed and consent is managed according to your CookieYes configuration.
+
+    The visitor's choice is forwarded to GitBook. GitBook has a single switch for its tracking cookies and for the tracking integrations that wait for consent, so it is turned on only when the visitor accepts **every** CookieYes category. It stays off for a partial choice or a refusal.
+
+    # Configure
+    Install the integration on the GitBook site of your choice.
+    Provide your CookieYes ID. You can find it in CookieYes under **Advanced Settings > Get installation code**:
+    it is the ID segment of the script URL `https://cdn-cookieyes.com/client_data/<CookieYes ID>/script.js`.
+
+    In the CookieYes cookie list, put `__gitbook_cookie_granted` in the **Necessary** category. CookieYes deletes the cookies of the categories a visitor refuses, and this one stores the refusal.
+
+    CookieYes only runs on the domain registered in your CookieYes account and its subdomains. The banner does not appear on a `gitbook.io` URL.
+
+    # Share consent with your other subdomains
+    Use the same ID as on your main site and turn on **Subdomain Consent Sharing** in the CookieYes advanced settings. A visitor who has already answered on `www.example.com` is not asked again on `docs.example.com`.
+categories:
+    - analytics
+configurations:
+    site:
+        properties:
+            cookieyes_id:
+                type: string
+                title: CookieYes ID
+                description: The ID in your CookieYes script URL, cdn-cookieyes.com/client_data/<ID>/script.js
+        required:
+            - cookieyes_id
+target: site
