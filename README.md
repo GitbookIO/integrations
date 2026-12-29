@@ -39,6 +39,7 @@ It also hosts the default integrations provided by the GitBook team, organized b
 | --------------------------------------------------- | ------------------------------------------------------------------------------ |
 | [Ahrefs](./integrations/ahrefs/)                    | Receive GitBook traffic insights directly in your Ahrefs dashboard.            |
 | [Amplitude](./integrations/amplitude/)              | Track and identify GitBook page visitors with Amplitude analytics.             |
+| [Common Room](./integrations/commonroom/)           | Add Common Room website visitor tracking to your published GitBook site.       |
 | [DevTune AI Traffic](./integrations/devtune/)       | Track AI bot crawlers and LLM referral traffic to your documentation.          |
 | [Fathom](./integrations/fathom/)                    | Receive GitBook traffic insights directly in your Fathom dashboard.            |
 | [Fullstory](./integrations/fullstory/)              | Capture user sessions in GitBook with Fullstory to understand reader behavior. |

@@ -1,0 +1,52 @@
+name: commonroom
+title: Common Room
+description: Add Common Room website visitor tracking to your published GitBook site.
+visibility: public
+organization: gitbook
+icon: ./assets/icon.png
+script: ./src/index.ts
+externalLinks:
+    - label: Common Room documentation
+      url: https://www.commonroom.io/docs/signals/website-visitor-tracking/
+# The following scope(s) are available only to GitBook Staff
+# See https://developer.gitbook.com/integrations/configurations#scopes
+scopes:
+    - site:script:inject
+    - site:script:cookies
+contentSecurityPolicy:
+    script-src: |
+        https://cdn.cr-relay.com
+        https://cdn.vector.co
+        https://a.usbrowserspeed.com;
+    connect-src: |
+        https://api.cr-relay.com
+        https://api.vector.co;
+    img-src: |
+        https://api.vector.co;
+    frame-src: |
+        https://api.vector.co;
+summary: |
+    # Overview
+    This integration allows you to add Common Room website visitor tracking on your published GitBook site.
+
+    # How it works
+    The integration loads your Common Room script once the visitor has accepted cookies. Nothing is loaded before that, or if the visitor refuses.
+
+    Depending on your Common Room settings (**Enhanced US Visitor Tracking**), Common Room's script also loads Vector to identify visitors. GitBook does not add Vector itself.
+
+    # Configure
+    Install the integration on the GitBook site of your choice.
+    Provide your Common Room site ID. You can find it in Common Room under **Settings > Signals and integrations > Website visits**:
+    it is the ID segment of the script URL in your tracking snippet, `https://cdn.cr-relay.com/v1/site/<Site ID>/signals.js`.
+categories:
+    - analytics
+configurations:
+    site:
+        properties:
+            site_id:
+                type: string
+                title: Site ID
+                description: The ID in your Common Room script URL, cdn.cr-relay.com/v1/site/<ID>/signals.js
+        required:
+            - site_id
+target: site
