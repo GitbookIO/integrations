@@ -3,27 +3,21 @@
     var d = document;
 
     var SCRIPT_URL = 'https://cdn-cookieyes.com/client_data/<COOKIEYES_ID>/script.js';
-    var REFUSAL_SENT_KEY = '__gitbook_cookieyes_refusal_sent';
+    var CONSENT_STORAGE_KEY = 'cookieyes-gitbook-last-consent-decision';
     var LOG_PREFIX = '[GitBook CookieYes integration]';
     // CookieYes records the choice asynchronously. Reloading at once would lose that record.
-    var CONSENT_LOG_DELAY_MS = 500;
+    var CONSENT_LOG_DELAY_MS = 1500;
 
-    function isRefusalSent() {
-        try {
-            return w.sessionStorage.getItem(REFUSAL_SENT_KEY) === 'yes';
-        } catch (e) {
-            return false;
-        }
-    }
+    function injectCookieYes() {
+        if (d.getElementById('cookieyes')) return;
 
-    function setRefusalSent(sent) {
-        try {
-            if (sent) {
-                w.sessionStorage.setItem(REFUSAL_SENT_KEY, 'yes');
-            } else {
-                w.sessionStorage.removeItem(REFUSAL_SENT_KEY);
-            }
-        } catch (e) {}
+        var s = d.createElement('script');
+        s.id = 'cookieyes';
+        s.src = SCRIPT_URL;
+        s.onerror = function () {
+            console.error(LOG_PREFIX, 'Failed to load ' + SCRIPT_URL + '.');
+        };
+        d.head.appendChild(s);
     }
 
     w.addEventListener('load', function () {
@@ -35,9 +29,15 @@
                 var hasChosen = true;
                 try {
                     var consent = w.getCkyConsent();
-                    var categories = Object.values(consent.categories);
+                    var optional = Object.keys(consent.categories).filter(function (category) {
+                        return category !== 'necessary';
+                    });
                     // GitBook has one switch for every tracker, so a partial choice must keep it off.
-                    approve = categories.length > 0 && categories.every(Boolean);
+                    approve =
+                        optional.length > 0 &&
+                        optional.every(function (category) {
+                            return consent.categories[category];
+                        });
                     hasChosen = consent.isUserActionCompleted;
                 } catch (e) {
                     console.error(LOG_PREFIX, 'Failed to read the CookieYes consent state.', e);
@@ -48,22 +48,31 @@
 
                 var isDisabled = w.GitBook.isCookiesTrackingDisabled();
                 // onApprove/onReject reload the page, so skip decisions GitBook already holds.
-                if (isDisabled === !approve) return;
-
-                if (approve) {
-                    setRefusalSent(false);
-                    onApprove();
+                if (isDisabled === !approve) {
+                    // Forget the decision we sent, or a later change of mind could be skipped.
+                    try {
+                        w.sessionStorage.removeItem(CONSENT_STORAGE_KEY);
+                    } catch (e) {}
                     return;
                 }
 
-                if (isDisabled === undefined) {
-                    if (!hasChosen) return;
+                if (isDisabled === undefined && !approve && !hasChosen) return;
+
+                try {
                     // CookieYes deletes the cookies it lists under a refused category. If GitBook's
                     // consent cookie is one of them, sending the refusal again would reload forever.
-                    if (isRefusalSent()) return;
-                    setRefusalSent(true);
+                    var decision = approve ? 'approve' : 'reject';
+                    if (w.sessionStorage.getItem(CONSENT_STORAGE_KEY) === decision) return;
+                    w.sessionStorage.setItem(CONSENT_STORAGE_KEY, decision);
+                } catch (e) {
+                    return;
                 }
-                onReject();
+
+                if (approve) {
+                    onApprove();
+                } else {
+                    onReject();
+                }
             }
 
             d.addEventListener('cookieyes_banner_load', forwardDecision);
@@ -72,13 +81,7 @@
                 setTimeout(forwardDecision, CONSENT_LOG_DELAY_MS);
             });
 
-            var s = d.createElement('script');
-            s.id = 'cookieyes';
-            s.src = SCRIPT_URL;
-            s.onerror = function () {
-                console.error(LOG_PREFIX, 'Failed to load ' + SCRIPT_URL + '.');
-            };
-            d.head.appendChild(s);
+            injectCookieYes();
         });
     });
 })();

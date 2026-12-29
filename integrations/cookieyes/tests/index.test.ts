@@ -71,6 +71,7 @@ describe('browser script', () => {
             },
         };
         const doc = {
+            getElementById: () => null,
             createElement: () => ({}),
             head: { appendChild: () => {} },
             addEventListener: (type: string, callback: () => void) => {
@@ -110,6 +111,18 @@ describe('browser script', () => {
 
     it('rejects under Global Privacy Control', () => {
         expect(load({ categories: ALL, isDisabled: undefined, gpc: true })).toEqual(['reject']);
+    });
+
+    it('forwards a change of mind after another tab changed the decision', () => {
+        const session = new Map<string, string>();
+        expect(load({ categories: NONE, isDisabled: undefined, session })).toEqual(['reject']);
+        expect(load({ categories: NONE, isDisabled: true, session })).toEqual([]);
+        expect(load({ categories: NONE, isDisabled: false, session })).toEqual(['reject']);
+    });
+
+    it('does not approve when only necessary cookies exist', () => {
+        const categories = { necessary: true };
+        expect(load({ categories, hasChosen: false, isDisabled: undefined })).toEqual([]);
     });
 
     it('does not reload forever when CookieYes deletes the GitBook consent cookie', () => {

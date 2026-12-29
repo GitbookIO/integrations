@@ -113,6 +113,7 @@
         "@gitbook/runtime": "*",
       },
       "devDependencies": {
+        "@gitbook/browser-types": "^0.1.5",
         "@gitbook/cli": "workspace:*",
         "@gitbook/tsconfig": "workspace:*",
       },
