@@ -7,6 +7,8 @@
     // Calls made before the script has loaded wait in this array. The script also tracks
     // in-site navigation, so there is no page view to send from here.
     var signals = (window.signals = []);
+    // Browsers reject cookies set on .gitbook.io, so keep them on the site's own hostname.
+    if (window.location.hostname.endsWith('.gitbook.io')) signals._opts = { strictDomain: true };
     ['page', 'identify', 'form'].forEach(function (method) {
         signals[method] = function () {
             signals.push([method, arguments]);

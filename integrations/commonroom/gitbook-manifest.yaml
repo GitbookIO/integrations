@@ -20,7 +20,8 @@ contentSecurityPolicy:
         https://a.usbrowserspeed.com;
     connect-src: |
         https://api.cr-relay.com
-        https://api.vector.co;
+        https://api.vector.co
+        https://idx.liadm.com;
     img-src: |
         https://api.vector.co;
     frame-src: |

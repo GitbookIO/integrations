@@ -32,22 +32,30 @@ describe('fetch_published_script', () => {
 });
 
 describe('browser script', () => {
-    function run(cookie: string) {
-        const scripts: { src?: string }[] = [];
-        new Function('window', 'document', rawScript)(
-            {},
-            {
-                cookie,
-                createElement: () => ({}),
-                head: { appendChild: (element: { src?: string }) => scripts.push(element) },
-            },
-        );
-        return scripts;
+    function run({ cookie, hostname = 'docs.example.com' }: { cookie: string; hostname?: string }) {
+        const scripts: object[] = [];
+        const win: { location: { hostname: string }; signals?: { _opts?: object } } = {
+            location: { hostname },
+        };
+        new Function('window', 'document', rawScript)(win, {
+            cookie,
+            createElement: () => ({}),
+            head: { appendChild: (element: object) => scripts.push(element) },
+        });
+        return { scripts, signals: win.signals };
     }
 
     it('loads nothing before the visitor accepts', () => {
-        expect(run('')).toHaveLength(0);
-        expect(run('a=b; __gitbook_cookie_granted=no')).toHaveLength(0);
-        expect(run('a=b; __gitbook_cookie_granted=yes')).toHaveLength(1);
+        expect(run({ cookie: '' }).scripts).toHaveLength(0);
+        expect(run({ cookie: 'a=b; __gitbook_cookie_granted=no' }).scripts).toHaveLength(0);
+        expect(run({ cookie: 'a=b; __gitbook_cookie_granted=yes' }).scripts).toHaveLength(1);
+    });
+
+    it('keeps cookies on the hostname only on gitbook.io', () => {
+        const cookie = '__gitbook_cookie_granted=yes';
+        expect(run({ cookie }).signals?._opts).toBeUndefined();
+        expect(run({ cookie, hostname: 'acme.gitbook.io' }).signals?._opts).toEqual({
+            strictDomain: true,
+        });
     });
 });
