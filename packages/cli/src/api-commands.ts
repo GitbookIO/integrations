@@ -13,6 +13,7 @@ import {
     publishOpenAPISpecificationFromURL,
     previewOpenAPISpecificationFromFilepath,
 } from './openapi/publish';
+import { resolvePublishTarget } from './openapi/target';
 import { checkIsHTTPURL } from './util';
 import { terminalLink } from './output';
 import { DEFAULT_ENV, getEnvironment, withEnvironment } from './environments';
@@ -176,31 +177,38 @@ export function registerCustomCommands(program: Command): void {
     openAPIProgram
         .command('publish')
         .description(
-            'publish an OpenAPI specification from a file or URL, or preview a file on a site',
+            'publish an OpenAPI specification from a file or URL, or preview a file on a site. In a terminal, asks for any missing option',
         )
         .argument('<file-or-url>', 'OpenAPI specification file path or URL')
-        .requiredOption('-s, --spec <spec>', 'name of the OpenAPI specification')
-        .requiredOption('-o, --organization <organization>', 'organization to publish to')
+        .option('-s, --spec <spec>', 'name of the OpenAPI specification')
+        .option(
+            '-o, --organization <organization>',
+            'organization to publish to',
+            process.env.GITBOOK_ORGANIZATION,
+        )
         .option(
             '--preview',
             'upload the file as a preview version on a site, without making it live, and print links to the preview and to what changed',
         )
-        .option('--site <site>', 'site to preview the specification on (required with --preview)')
+        .option(
+            '--site <site>',
+            'site to preview the specification on (required with --preview), or site that owns the specification when publishing live',
+        )
         .action(async (filepathOrURL, options) => {
-            if (options.preview || options.site) {
-                if (!options.preview || !options.site) {
-                    throw new Error('--preview and --site <site> must be used together');
-                }
-                if (checkIsHTTPURL(filepathOrURL)) {
-                    throw new Error('--preview needs a file path, not a URL');
-                }
+            const isURL = checkIsHTTPURL(filepathOrURL);
+            if (options.preview && isURL) {
+                throw new Error('--preview needs a file path, not a URL');
+            }
+            const target = await resolvePublishTarget({ options, canPreview: !isURL });
+
+            if (target.preview) {
                 const revision = await previewOpenAPISpecificationFromFilepath({
-                    specSlug: options.spec,
-                    organizationId: options.organization,
-                    siteId: options.site,
+                    specSlug: target.spec,
+                    organizationId: target.organization,
+                    siteId: target.site!,
                     filepath: path.resolve(process.cwd(), filepathOrURL),
                 });
-                console.log(`OpenAPI specification "${options.spec}" preview is ready.`);
+                console.log(`OpenAPI specification "${target.spec}" preview is ready.`);
                 // Same wording and order as Git Sync's site preview commit statuses.
                 console.log(
                     `  → ${terminalLink({ text: 'Review the changes in GitBook', url: revision.urls.app })}`,
@@ -211,17 +219,19 @@ export function registerCustomCommands(program: Command): void {
                 return;
             }
 
-            const spec = checkIsHTTPURL(filepathOrURL)
+            const spec = isURL
                 ? await publishOpenAPISpecificationFromURL({
-                      specSlug: options.spec,
-                      organizationId: options.organization,
+                      specSlug: target.spec,
+                      organizationId: target.organization,
                       url: filepathOrURL,
+                      siteId: target.site,
                   })
                 : await publishOpenAPISpecificationFromFilepath({
-                      specSlug: options.spec,
-                      organizationId: options.organization,
+                      specSlug: target.spec,
+                      organizationId: target.organization,
                       filepath: path.resolve(process.cwd(), filepathOrURL),
+                      siteId: target.site,
                   });
-            console.log(`OpenAPI specification "${options.spec}" published to ${spec.urls.app}`);
+            console.log(`OpenAPI specification "${target.spec}" published to ${spec.urls.app}`);
         });
 }
