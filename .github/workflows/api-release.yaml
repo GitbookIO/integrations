@@ -1,0 +1,84 @@
+name: Release API
+
+on:
+    # Started by gitbook-x after each production deploy, or by hand.
+    workflow_dispatch:
+
+concurrency: ${{ github.workflow }}
+
+permissions:
+    contents: read
+
+env:
+    BRANCH: release-api-latest
+    # A PAT instead of GITHUB_TOKEN, so the release PR runs CI.
+    GH_TOKEN: ${{ secrets.GH_PERSONAL_TOKEN }}
+
+jobs:
+    release-pr:
+        name: Open the @gitbook/api release PR
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+              with:
+                  # Full history so Changesets can link changelog entries to their commits
+                  fetch-depth: 0
+                  token: ${{ secrets.GH_PERSONAL_TOKEN }}
+
+            # The API build fetches the live spec when it publishes, so a pending release already ships it.
+            - name: Compare the live spec with the published one
+              id: spec
+              run: |
+                  if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq length)" != 0 ]; then
+                      echo "The release PR is already open."
+                      exit 0
+                  fi
+                  if grep -Eqs "^['\"]?@gitbook/api['\"]?[[:space:]]*:" .changeset/*.md; then
+                      echo "A @gitbook/api changeset is already pending on main."
+                      exit 0
+                  fi
+                  if [ "$(gh run list --workflow release.yaml --limit 5 --json status --jq 'map(select(.status != "completed")) | length')" != 0 ]; then
+                      echo "A release is running, npm may not have the new version yet."
+                      exit 0
+                  fi
+                  curl -sf "https://api.gitbook.com/openapi.yaml?cacheBust=$(date +%s)" -o "$RUNNER_TEMP/live.yaml"
+                  curl -sf "$(npm view @gitbook/api dist.tarball)" | tar -xzO package/spec/openapi.yaml > "$RUNNER_TEMP/published.yaml"
+                  if cmp -s "$RUNNER_TEMP/live.yaml" "$RUNNER_TEMP/published.yaml"; then
+                      echo "@gitbook/api on npm already has the live spec."
+                      exit 0
+                  fi
+                  echo "changed=true" >> "$GITHUB_OUTPUT"
+
+            - name: Setup bun
+              if: steps.spec.outputs.changed == 'true'
+              uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version-file: 'package.json'
+
+            # Versioned in the same PR, so merging it publishes without a separate Version Packages PR.
+            - name: Open the release PR
+              if: steps.spec.outputs.changed == 'true'
+              run: |
+                  bun install --frozen-lockfile
+                  PUBLISHED=$(jq -r .version packages/api/package.json)
+                  cat > .changeset/bump-api-latest.md <<'EOF'
+                  ---
+                  '@gitbook/api': minor
+                  '@gitbook/cli': patch
+                  ---
+
+                  Bump API to latest version.
+                  EOF
+                  bun run version-packages
+                  VERSION=$(jq -r .version packages/api/package.json)
+
+                  git switch -c "$BRANCH"
+                  git add -A
+                  git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                      commit -m "Release @gitbook/api $VERSION"
+                  git push --force origin "$BRANCH"
+
+                  gh pr create --head "$BRANCH" --title "Release @gitbook/api $VERSION" --body "The live OpenAPI spec is different from the one in \`@gitbook/api\` $PUBLISHED on npm.
+
+                  Merging this PR publishes \`@gitbook/api\` $VERSION and \`@gitbook/cli\` to npm. The build fetches the spec again at that moment, so it ships the latest one, even after more GitBook releases."
