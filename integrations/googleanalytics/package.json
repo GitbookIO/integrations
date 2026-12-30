@@ -1,6 +1,6 @@
 {
     "name": "@gitbook/integration-googleanalytics",
-    "version": "0.7.3",
+    "version": "0.7.4",
     "private": true,
     "dependencies": {
         "@gitbook/api": "*",

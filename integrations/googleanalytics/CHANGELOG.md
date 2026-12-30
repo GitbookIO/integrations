@@ -1,5 +1,11 @@
 # @gitbook/integration-googleanalytics
 
+## 0.7.4
+
+### Patch Changes
+
+- a25e5bc: Send the URL and title of the new page, not the previous one, when a visitor moves between pages.
+
 ## 0.7.3
 
 ### Patch Changes
