@@ -20,8 +20,7 @@
         "version-packages": "changeset version",
         "changeset": "changeset",
         "release": "turbo run build && changeset publish",
-        "build-assets": "bun run ./scripts/build-assets.ts",
-        "publish-assets": "./scripts/publish-assets.sh"
+        "build-assets": "bun run ./scripts/build-assets.ts"
     },
     "devDependencies": {
         "@changesets/cli": "^2.27.8",
