@@ -61,10 +61,22 @@
         if (!disableCookies) {
             triggerView(win);
 
+            let pendingView;
             win.history.pushState = new Proxy(win.history.pushState, {
                 apply: (target, thisArg, argArray) => {
-                    triggerView(win);
-                    return target.apply(thisArg, argArray);
+                    const result = target.apply(thisArg, argArray);
+                    // Drop the view of a page left before it had a title, or it would get this page's title.
+                    clearTimeout(pendingView);
+                    // The title changes after the URL, and stays empty until the page metadata arrives.
+                    const sendWhenTitled = (retries) => {
+                        if (win.document.title || retries === 0) {
+                            triggerView(win);
+                        } else {
+                            pendingView = setTimeout(sendWhenTitled, 50, retries - 1);
+                        }
+                    };
+                    pendingView = setTimeout(sendWhenTitled, 0, 40);
+                    return result;
                 },
             });
         }
