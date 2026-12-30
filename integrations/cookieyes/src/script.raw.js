@@ -26,7 +26,7 @@
         w.GitBook.registerCookieBanner(function ({ onApprove, onReject }) {
             function forwardDecision() {
                 var approve = false;
-                var hasChosen = true;
+                var hasChosen = false;
                 try {
                     var consent = w.getCkyConsent();
                     var optional = Object.keys(consent.categories).filter(function (category) {

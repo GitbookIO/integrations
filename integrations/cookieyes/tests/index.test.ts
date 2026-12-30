@@ -36,19 +36,23 @@ describe('browser script', () => {
     const PARTIAL = { necessary: true, analytics: true, advertisement: false };
     const NONE = { necessary: true, analytics: false, advertisement: false };
 
-    // One page load, up to the moment CookieYes announces its state.
+    // One page load, up to the moment CookieYes fires the given event.
     function load({
         categories,
         hasChosen = true,
         isDisabled,
         gpc = false,
         session = new Map<string, string>(),
+        event = 'cookieyes_banner_load',
+        timers = [],
     }: {
-        categories: Record<string, boolean>;
+        categories: Record<string, boolean> | undefined;
         hasChosen?: boolean;
         isDisabled: boolean | undefined;
         gpc?: boolean;
         session?: Map<string, string>;
+        event?: 'cookieyes_banner_load' | 'cookieyes_consent_update';
+        timers?: (() => void)[];
     }) {
         const calls: string[] = [];
         const listeners: Record<string, () => void> = {};
@@ -78,8 +82,9 @@ describe('browser script', () => {
                 listeners[type] = callback;
             },
         };
-        new Function('window', 'document', rawScript)(win, doc);
-        listeners.cookieyes_banner_load!();
+        const setTimeout = (callback: () => void) => timers.push(callback);
+        new Function('window', 'document', 'setTimeout', rawScript)(win, doc, setTimeout);
+        listeners[event]!();
         return calls;
     }
 
@@ -91,6 +96,20 @@ describe('browser script', () => {
 
     it('waits while the visitor has not chosen', () => {
         expect(load({ categories: NONE, hasChosen: false, isDisabled: undefined })).toEqual([]);
+    });
+
+    it('does not count an unreadable consent state as a refusal', () => {
+        expect(load({ categories: undefined, isDisabled: undefined })).toEqual([]);
+        expect(load({ categories: undefined, isDisabled: false })).toEqual(['reject']);
+    });
+
+    it('forwards a choice made on the page after a delay', () => {
+        const timers: (() => void)[] = [];
+        const event = 'cookieyes_consent_update';
+        const calls = load({ categories: ALL, isDisabled: undefined, event, timers });
+        expect(calls).toEqual([]);
+        timers.forEach((run) => run());
+        expect(calls).toEqual(['approve']);
     });
 
     it('approves where CookieYes shows no banner and grants everything', () => {
