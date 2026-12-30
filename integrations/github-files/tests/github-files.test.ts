@@ -89,6 +89,16 @@ describe('GitHub access tokens', () => {
         ]);
     });
 
+    it('decodes the file as UTF-8', async () => {
+        const text = 'Café – 東京 🚀';
+        mockGithub(
+            [token()],
+            Response.json({ content: Buffer.from(text, 'utf8').toString('base64') }),
+        );
+
+        expect((await getGithubContent(FILE_URL, createContext()))?.content).toBe(text);
+    });
+
     it('does not read the file when the repository is not selected on GitHub', async () => {
         const { tokenRequests, fileRequests } = mockGithub([new Response(null, { status: 422 })]);
 
