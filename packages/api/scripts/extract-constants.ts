@@ -55,6 +55,17 @@ for (const [schemaName, schema] of Object.entries(api.components.schemas)) {
     ) {
         constants[formatKey(schemaName, 'enum')] = schema.enum;
     }
+
+    // A schema that is a single value (e.g. a header name shared with the API) is exported
+    // under the schema's own name.
+    if (
+        schema &&
+        typeof schema === 'object' &&
+        'const' in schema &&
+        (typeof schema.const === 'string' || typeof schema.const === 'number')
+    ) {
+        constants[convertCamelToSnake(schemaName)] = schema.const;
+    }
 }
 const constantLines = Object.entries(constants)
     .map(([key, value]) => {
